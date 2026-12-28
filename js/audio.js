@@ -45,7 +45,6 @@ export async function job(name, args) {
   } catch (e) {
     // No worker here: do it on this thread. Slower, same result.
     await new Promise(r => setTimeout(r, 30));
-    if (name === 'tune') return (await import('./dsp.js')).autoPitch(args.channels, args.rate, args.opts);
-    return (await import('./mp3.js')).encodeMp3(args.channels, args.rate, args.kbps);
+    return (await import('./jobs.js')).JOBS[name](args);
   }
 }

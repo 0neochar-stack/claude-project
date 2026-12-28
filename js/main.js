@@ -1,10 +1,11 @@
 // Wires the studio together: transport, recording, dialogs, shortcuts.
-import { S, $, esc, icon, track, clip, commit, emit, onChange, saveNow, setSong, step, toast, clock } from './state.js';
+import { S, $, esc, icon, item, openDlg as open, track, clip, commit, emit, onChange, saveNow, setSong, step, toast, clock, micProblem } from './state.js';
 import * as store from './store.js';
 import { pref } from './store.js';
 import * as audio from './audio.js';
 import * as timeline from './timeline.js';
 import * as panel from './panel.js';
+import * as tools from './tools.js';
 import { Engine } from './engine.js';
 import { exportSong, importFiles } from './files.js';
 import { audioClip, beatClip, clipBeats, clone, demoSong, newProject, newTrack, noteClip, repair, songEnd, spb, splitClip, uid } from './model.js';
@@ -33,7 +34,7 @@ E.onstop = () => { drawPlay(); };
 
 let live = null, wasPlaying = false;
 function frame() {
-  requestAnimationFrame(frame); if (!S.p) return;
+  requestAnimationFrame(frame); if (!S.p || E.alt) return;
   const b = E.position(), m = S.p.meter;
   if (E.playing || wasPlaying || E.pos !== frame.pos) {
     timeline.place(b); if (E.playing && b >= 0) timeline.follow(b); frame.pos = E.pos;
@@ -41,7 +42,7 @@ function frame() {
     $('#pos').textContent = pre ? `In ${Math.max(1, Math.ceil(E.rec.from - b))}` : `${Math.floor(x / m) + 1}.${Math.floor(x % m) + 1}`;
     $('#secs').textContent = clock(Math.max(0, b) * spb(S.p)); panel.tickNow(b, E.playing);
   }
-  if (E.playing || wasPlaying) {
+  if ((E.playing || wasPlaying) && E.mix) {
     for (const r of document.querySelectorAll('.row')) { const s = E.mix.strips.get(r.dataset.t), v = E.playing ? E.level(s?.an) : 0, i = r.querySelector('.meter i'); i._v = Math.max(v, (i._v || 0) * 0.86); i.style.transform = `scaleY(${Math.min(1, Math.sqrt(i._v)).toFixed(3)})`; }
   }
   if (E.rec && b > E.rec.from) {
@@ -76,7 +77,7 @@ async function record() {
     if (t.type !== 'audio') toast(t.type === 'drums' ? 'Tap the pads. Press stop when you are done.' : 'Play the keys. Press stop when you are done.');
   } catch (e) {
     E.closeMic();
-    toast({ NotAllowedError: "The microphone isn't allowed here. Allow it for this page and try again. The Claude phone app can't record, so open the page in Chrome or Safari.", NotFoundError: 'No microphone was found. Plug one in and try again.', NotReadableError: 'Another app is using the microphone. Close it and try again.' }[e.name] || "This browser can't record from the microphone.", 9000);
+    toast(micProblem(e), 9000);
   }
   busy = false; drawPlay();
 }
@@ -101,9 +102,6 @@ async function stopTake() {
 
 /* ---------- dialogs ---------- */
 
-function open(title, html) { dlg.innerHTML = `<div class="dtop"><h2>${title}</h2><button class="ico" id="dclose" data-act="close" aria-label="Close">${icon('plus')}</button></div>${html}`; if (!dlg.open) dlg.showModal(); }
-const item = (a, ic, name, note = '', extra = '') => `<button class="item" id="it-${a}${extra.replace(/\W/g, '')}" data-act="${a}" ${extra}>${icon(ic)}<span><b>${name}</b>${note ? `<small>${note}</small>` : ''}</span></button>`;
-
 async function menu() {
   await saveNow(); const all = await store.allSongs();
   open('Your songs', `<div class="items">${item('newSong', 'plus', 'New song')}${item('bandlab', 'file', 'Bring songs over from BandLab', 'Turn downloaded stems into tracks')}${item('openBackup', 'file', 'Open a backup', 'A backup zip you saved from here')}</div>
@@ -117,17 +115,17 @@ function songDialog() {
     <label>Beats in a bar<select id="f-meter">${[2, 3, 4, 5, 6, 7].map(n => `<option${n === p.meter ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
     <p class="tip">Changing the tempo moves beats and notes. Recordings keep their speed.</p><button class="btn main" id="f-ok">Done</button></form>`);
 }
-const exportDialog = () => open('Save your song', `<div class="items" id="exports">${item('export', 'save', 'MP3', 'Small file, ready to share', 'data-v="mp3"')}${item('export', 'save', 'WAV', window.claude?.use ? 'Full quality, inside a zip' : 'Full quality', 'data-v="wav"')}${item('export', 'save', 'Stems', 'One WAV per track, in a zip', 'data-v="stems"')}${item('export', 'save', 'Backup', 'The whole project, to reopen here or on another device', 'data-v="backup"')}</div><p class="tip" id="exmsg" role="status"></p>`);
+const exportDialog = () => open('Save your song', `<div class="items" id="exports">${item('export', 'save', 'MP3', 'Small file, ready to share', 'data-v="mp3"')}${item('export', 'save', 'WAV', window.claude?.use ? 'Full quality, inside a zip' : 'Full quality', 'data-v="wav"')}${item('export', 'save', 'Stems', 'One WAV per track, in a zip', 'data-v="stems"')}${item('export', 'save', 'MIDI', 'Beats and notes, for other music apps', 'data-v="midi"')}${item('export', 'save', 'Backup', 'The whole project, to reopen here or on another device', 'data-v="backup"')}</div><p class="tip" id="exmsg" role="status"></p>`);
 const trackDialog = () => { const t = track(); open('Track', `<form class="form" id="trackform"><label>Name<input id="f-name" value="${esc(t.name)}" maxlength="40"></label><div class="acts"><button type="button" class="btn" id="t-up" data-act="moveTrack" data-v="-1">Move up</button><button type="button" class="btn" id="t-down" data-act="moveTrack" data-v="1">Move down</button><button type="button" class="btn" id="t-dup" data-act="dupTrack">Duplicate</button><button type="button" class="btn" id="t-del" data-act="delTrack">Delete track</button></div><button class="btn main" id="f-ok">Done</button></form>`); };
 const bandlab = () => open('Bring songs over from BandLab', `<ol class="steps3"><li>In BandLab, open each song in your library and download its stems. The mixdown works too, but it gives you one track instead of all of them.</li><li>Choose the zip here, or select all the stem files together.</li><li>Set the song's tempo and key, so the grid and auto-pitch line up.</li></ol><button class="btn main" id="b-pick" data-act="pickStems">Choose stems</button><p class="tip">Do this before January 22, 2027, when BandLab Studio is reported to move behind a paid plan. BandLab effects and MIDI don't come across, only the sound.</p>`);
 
 let taps = [];
 function pick(accept, multiple, fn) { const f = $('#file'); f.accept = accept; f.multiple = multiple; f.value = ''; f.onchange = () => { const l = [...f.files]; if (l.length) { dlg.close(); fn(l); } }; f.click(); }
-const AUDIO = 'audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff,.zip';
+const AUDIO = 'audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff,.zip,.mid,.midi';
 const bring = asSong => l => importFiles(l, { engine: E, asSong, commit }).catch(e => toast('Import failed: ' + e.message, 7000));
 
 const ACT = {
-  ...panel.setup(E),
+  ...panel.setup(E), ...tools.setup(E, { pick }),
   menu, song: songDialog, exportDlg: exportDialog, bandlab, track: trackDialog, close: () => dlg.close(),
   play: playPause, rec: record, start: () => { E.seek(0); $('#tl').scrollLeft = 0; },
   loop() { const L = S.p.loop, c = clip(); L.on = !L.on; if (L.on && c && !(E.position() >= L.a && E.position() < L.b && E.playing)) { L.a = c.start; L.b = Math.max(c.start + 1, Math.round(c.start + clipBeats(S.p, c))); } commit(); E.refresh(); },
@@ -166,7 +164,7 @@ const ACT = {
 };
 async function after() { if (!track()) S.tid = S.p.tracks[0]?.id || null; if (!clip()) S.cid = null; await audio.load(S.p); emit(); E.refresh(); }
 
-addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; if (E.rec && !['rec', 'play', 'tab', 'hear', 'shiftoct', 'zoom'].includes(b.dataset.act)) return toast('Stop recording first.'); ACT[b.dataset.act]?.(b); });
+addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; if (E.rec && !['rec', 'play', 'lyrics', 'tab', 'hear', 'shiftoct', 'zoom'].includes(b.dataset.act)) return toast('Stop recording first.'); ACT[b.dataset.act]?.(b); });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 dlg.addEventListener('submit', e => {
   e.preventDefault(); const p = S.p;
@@ -181,7 +179,7 @@ $('#snap').addEventListener('change', e => { S.snap = e.target.value === 'bar' ?
 addEventListener('keydown', e => {
   if (dlg.open || e.target.matches?.('input:not([type=range]),select,textarea')) return;
   const k = e.key.toLowerCase(), cmd = e.metaKey || e.ctrlKey; let f = null;
-  if (cmd && k === 'z') f = e.shiftKey ? 'redo' : 'undo'; else if (cmd && k === 'y') f = 'redo'; else if (cmd && k === 'd' && clip()) f = 'dup'; else if (cmd || e.altKey) return;
+  if (cmd && k === 'z') f = e.shiftKey ? 'redo' : 'undo'; else if (cmd && k === 'y') f = 'redo'; else if (cmd && k === 'd' && clip()) f = 'dup'; else if (cmd && k === 'c' && clip() && !String(getSelection())) f = 'copy'; else if (cmd && k === 'v') f = 'paste'; else if (cmd || e.altKey) return;
   else if (k === ' ' && !e.target.closest?.('.clip')) f = 'play'; else if (k === 'r') f = 'rec'; else if (k === 'l') f = 'loop'; else if (k === 'm') f = 'metro'; else if (k === 's' && clip()) f = 'split'; else if ((k === 'delete' || k === 'backspace') && clip()) f = 'del'; else if (k === 'home') f = 'start';
   if (f) { e.preventDefault(); if (E.rec && f !== 'rec' && f !== 'play') return; ACT[f](); }
 });

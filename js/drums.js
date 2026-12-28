@@ -11,6 +11,9 @@ export const KITS = {
   boombap: { name: 'Boom bap', kick: [130, 56, 0.24, 1.8], snare: [185, 0.2, 1.1, 1700], clap: 0.16, hat: 0.06, open: 0.24, tom: 110, bright: 0.7 },
   house: { name: 'House', kick: [240, 50, 0.32, 1.5], snare: [200, 0.16, 0.8, 2400], clap: 0.24, hat: 0.05, open: 0.32, tom: 120, bright: 1 },
   rock: { name: 'Live room', kick: [110, 62, 0.2, 1.2], snare: [230, 0.24, 1.2, 1400], clap: 0.18, hat: 0.08, open: 0.5, tom: 100, bright: 0.85 },
+  phonk: { name: 'Phonk', kick: [150, 40, 0.7, 3.4], snare: [195, 0.16, 1.2, 1900], clap: 0.2, hat: 0.04, open: 0.22, tom: 85, bright: 0.8 },
+  afro: { name: 'Afro', kick: [190, 58, 0.2, 1.3], snare: [320, 0.1, 0.7, 2600], clap: 0.12, hat: 0.035, open: 0.2, tom: 165, bright: 0.9 },
+  eighties: { name: '80s', kick: [140, 52, 0.28, 1.4], snare: [175, 0.42, 1.3, 1100], clap: 0.42, hat: 0.055, open: 0.4, tom: 130, bright: 1 },
   lofi: { name: 'Lo-fi', kick: [105, 54, 0.22, 2.6], snare: [170, 0.13, 0.8, 1200], clap: 0.13, hat: 0.04, open: 0.18, tom: 95, bright: 0.4 },
 };
 
@@ -66,6 +69,13 @@ export const BEATS = {
   house: { name: 'House', bpm: 124, kit: 'house', kick: 'x...x...x...x...', clap: '....x.......x...', hat: 'x.o.x.o.x.o.x.o.', open: '..x...x...x...x.' },
   afro: { name: 'Afrobeats', bpm: 104, kit: 'house', kick: 'x...x...x...x...', snare: '...x..x....x..x.', hat: 'x.xox.xox.xox.xo', rim: 'x..x...x..x.....' },
   reggaeton: { name: 'Reggaeton', bpm: 95, kit: 'trap', kick: 'x...x...x...x...', snare: '...x..x....x..x.', hat: 'x.x.x.x.x.x.x.x.' },
+  phonk: { name: 'Phonk', bpm: 132, kit: 'phonk', kick: 'x..x..x...x..x..', clap: '....x.......x...', hat: 'x.x.x.x.x.x.x.x2', perc: 'x..x..x.x..x..x.' },
+  jersey: { name: 'Jersey club', bpm: 140, kit: 'house', kick: 'x...x...x..x..x.', clap: '....x..x....x...', hat: '..x...x...x...x.' },
+  amapiano: { name: 'Amapiano', bpm: 112, kit: 'afro', kick: 'x...x...x...x...', hat: '..x...x...x...x.', rim: 'x..x..x...x..x..', tom: '...x..x....x..xo', clap: '............x...' },
+  rnb: { name: 'R&B', bpm: 72, kit: 'trap', swing: 0.2, kick: 'x.....x..x......', snare: '....x.......x...', hat: 'x.xxx.x.x.x2x.xx' },
+  dnb: { name: 'Drum and bass', bpm: 172, kit: 'house', kick: 'x.........x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', rim: '.......o.o.....o' },
+  funk: { name: 'Funk', bpm: 104, kit: 'rock', swing: 0.15, kick: 'x.x...x...x..x..', snare: '....x..o.o..x..o', hat: 'x.x.x.x.x.x.x.x.', open: '......x.........' },
+  synthwave: { name: 'Synthwave', bpm: 100, kit: 'eighties', kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', tom: '..............xx' },
   rock: { name: 'Rock', bpm: 118, kit: 'rock', kick: 'x.......x.x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' },
   lofi: { name: 'Lo-fi', bpm: 78, kit: 'lofi', swing: 0.45, kick: 'x......x.x......', snare: '....x.......x...', hat: 'x.x.x.xox.x.x.x.' },
 };

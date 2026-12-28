@@ -2,7 +2,8 @@
 import { S, toast, setSong } from './state.js';
 import * as store from './store.js';
 import * as audio from './audio.js';
-import { audioClip, clone, newProject, newTrack, repair, uid } from './model.js';
+import { audioClip, clone, collect, newProject, newTrack, repair, songEnd, uid } from './model.js';
+import { midiTracks, readMidi, writeMidi } from './midi.js';
 import { encodeWav, fromInt16 } from './dsp.js';
 import { readZip, writeZip } from './zip.js';
 import { render } from './engine.js';
@@ -24,13 +25,16 @@ export async function save(filename, blob) {
 
 /* ---------- in ---------- */
 
+export const decode = (buf, ctx) => new Promise((res, rej) => { const p = ctx.decodeAudioData(buf, res, rej); p?.then?.(res, rej); }); // older Safari only takes callbacks
+
 // Returns the names that could not be read
 async function addTracks(p, files, ctx, say) {
   const bad = [];
   for (const [i, f] of files.entries()) {
     say(`Reading ${i + 1} of ${files.length}: ${base(f.name)}`);
     try {
-      const b = await ctx.decodeAudioData(await f.bytes()), id = await audio.add(audio.channelsOf(b), b.sampleRate), t = newTrack(p, 'audio', { name: base(f.name).slice(0, 40) });
+      if (/\.midi?$/i.test(f.name)) { const m = readMidi(new Uint8Array(await f.bytes())), fresh = !p.tracks.some(t => t.clips.length); if (fresh && m.bpm) p.bpm = Math.min(300, Math.max(30, Math.round(m.bpm * 10) / 10)); midiTracks(p, m); continue; }
+      const b = await decode(await f.bytes(), ctx), id = await audio.add(audio.channelsOf(b), b.sampleRate), t = newTrack(p, 'audio', { name: base(f.name).slice(0, 40) });
       t.clips.push(audioClip(0, id, b.duration, '')); p.tracks.push(t);
     } catch { bad.push(f.name); }
   }
@@ -84,6 +88,10 @@ export async function exportSong(kind, say) {
     say('Packing your recordings'); const files = [{ name: 'project.json', data: new TextEncoder().encode(JSON.stringify(p)) }];
     for (const id of store.audioIds(p)) { const b = audio.buffer(id); if (b) files.push({ name: `audio/${id}.wav`, data: encodeWav(audio.channelsOf(b), b.sampleRate) }); }
     return save(`${name} backup.zip`, writeZip(files));
+  }
+  if (kind === 'midi') {
+    const ev = collect(p, 0, songEnd(p), true).filter(e => e.kind !== 'audio'); if (!ev.length) throw new Error('this song has no beats or notes to put in a MIDI file');
+    const data = writeMidi(p, ev); return window.claude?.use ? save(`${name} MIDI.zip`, writeZip([{ name: `${name}.mid`, data }])) : save(`${name}.mid`, new Blob([data], { type: 'audio/midi' }));
   }
   if (kind === 'stems') {
     const files = [], live = p.tracks.filter(t => t.clips.length);

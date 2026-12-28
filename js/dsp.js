@@ -129,11 +129,15 @@ export function trackPitch(x, rate, { min = 70, max = 1000, hop = Math.round(rat
 
 /* ---------- auto-pitch (TD-PSOLA: keeps the voice's own tone while moving its pitch) ---------- */
 
+export function toMono(channels) {
+  if (channels.length < 2) return channels[0];
+  const [l, r] = channels, m = new Float32Array(l.length);
+  for (let i = 0; i < m.length; i++) m[i] = (l[i] + r[i]) / 2;
+  return m;
+}
+
 export function autoPitch(channels, rate, { root = 0, scale = 'chromatic', amount = 1, speed = 40 } = {}) {
-  const N = channels[0].length;
-  let mono = channels[0];
-  if (channels.length > 1) { mono = new Float32Array(N); for (let i = 0; i < N; i++) mono[i] = (channels[0][i] + channels[1][i]) / 2; }
-  const { f0, hop } = trackPitch(mono, rate), F = f0.length, ratio = new Float32Array(F).fill(1);
+  const mono = toMono(channels), { f0, hop } = trackPitch(mono, rate), F = f0.length, ratio = new Float32Array(F).fill(1);
 
   const k = speed <= 0 ? 1 : 1 - Math.exp(-((hop / rate) * 1000) / speed);
   let prev = null, shift = 0, on = false;
@@ -146,7 +150,11 @@ export function autoPitch(channels, rate, { root = 0, scale = 'chromatic', amoun
     on = true;
     ratio[f] = 2 ** (shift / 12);
   }
+  return movePitch(channels, rate, mono, f0, hop, ratio);
+}
 
+export function movePitch(channels, rate, mono, f0, hop, ratio) {
+  const N = mono.length, F = f0.length;
   // one mark per vocal cycle where there is pitch, every 5 ms elsewhere
   let hiPk = 0, loPk = 0;
   for (let i = 0; i < N; i++) { if (mono[i] > hiPk) hiPk = mono[i]; else if (mono[i] < loPk) loPk = mono[i]; }
@@ -179,6 +187,6 @@ export function autoPitch(channels, rate, { root = 0, scale = 'chromatic', amoun
     }
     t = f0[f] ? t + Math.max(1, R / ratio[f]) : Math.max(t + 1, marks[j + 1]);
   }
-  for (const o of outs) for (let i = 0; i < N; i++) o[i] /= Math.max(0.2, win[i]);
+  for (const o of outs) for (let i = 0; i < N; i++) o[i] /= Math.max(0.75, win[i]);
   return outs;
 }

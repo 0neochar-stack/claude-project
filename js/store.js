@@ -31,7 +31,7 @@ export const delSong = id => run('songs', 'readwrite', s => s.delete(id));
 export const putAudio = a => run('audio', 'readwrite', s => s.put(a));
 export const getAudio = id => run('audio', 'readonly', s => s.get(id));
 
-export const audioIds = p => new Set(p.tracks.flatMap(t => t.clips.flatMap(c => [c.audioId, c.dry])).filter(Boolean));
+export const audioIds = p => new Set(p.tracks.flatMap(t => [t.sample?.id, ...Object.values(t.pads || {}), ...t.clips.flatMap(c => [c.audioId, c.dry])]).filter(Boolean));
 
 // Drops recordings that no saved song uses any more.
 export async function sweep(keep = []) {

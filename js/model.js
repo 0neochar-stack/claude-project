@@ -6,11 +6,11 @@ export const COLORS = ['#ff7a5c', '#ffc93c', '#4fd0b3', '#8fa6ff', '#ff9cc7', '#
 export const clone = o => JSON.parse(JSON.stringify(o));
 export const spb = p => 60 / p.bpm; // seconds per beat
 
-export const FX0 = { lowcut: 0, low: 0, mid: 0, high: 0, comp: 0, drive: 0, delay: 0, delayTime: 0.5, reverb: 0 };
+export const FX0 = { lowcut: 0, low: 0, mid: 0, high: 0, comp: 0, drive: 0, chorus: 0, pump: 0, delay: 0, delayTime: 0.5, reverb: 0 };
 
 export function newProject(name = 'New song') {
   const now = Date.now();
-  return { v: 1, id: uid(), name, bpm: 100, meter: 4, root: 0, scale: 'minor', loop: { on: false, a: 0, b: 16 }, tracks: [], created: now, updated: now };
+  return { v: 1, id: uid(), name, bpm: 100, meter: 4, root: 0, scale: 'minor', loop: { on: false, a: 0, b: 16 }, tracks: [], markers: [], lyrics: '', master: { look: 'off', push: 0.5 }, created: now, updated: now };
 }
 
 export function newTrack(p, type, over = {}) {
@@ -103,18 +103,58 @@ export function setPatternBars(p, c, bars) {
   if (c.len < plen) c.len = plen;
 }
 
+/* ---------- arranging whole sections ---------- */
+
+const cutAt = (p, b) => { for (const t of p.tracks) for (const c of [...t.clips]) if (b > c.start && b < c.start + clipBeats(p, c)) splitClip(p, t, c, b); };
+const E4 = 1e-4;
+
+// Repeats bars a to b straight after themselves; everything later moves along to make room.
+export function repeatRange(p, a, b) {
+  const len = b - a; if (len <= 0) return; cutAt(p, a); cutAt(p, b);
+  for (const t of p.tracks) {
+    const copies = t.clips.filter(c => c.start >= a - E4 && c.start < b - E4).map(c => ({ ...clone(c), id: uid(), start: c.start + len }));
+    for (const c of t.clips) if (c.start >= b - E4) c.start += len;
+    t.clips.push(...copies);
+    if (t.auto) t.auto = [...t.auto.filter(q => q.b < b), ...t.auto.filter(q => q.b >= a && q.b < b).map(q => ({ ...q, b: q.b + len })), ...t.auto.filter(q => q.b >= b).map(q => ({ ...q, b: q.b + len }))];
+  }
+  const inside = p.markers.filter(m => m.b >= a && m.b < b); for (const m of p.markers) if (m.b >= b) m.b += len;
+  p.markers.push(...inside.map(m => ({ ...m, id: uid(), b: m.b + len }))); p.markers.sort((x, y) => x.b - y.b);
+}
+
+// Removes bars a to b and closes the gap.
+export function removeRange(p, a, b) {
+  const len = b - a; if (len <= 0) return; cutAt(p, a); cutAt(p, b);
+  for (const t of p.tracks) {
+    t.clips = t.clips.filter(c => c.start < a - E4 || c.start >= b - E4); for (const c of t.clips) if (c.start >= b - E4) c.start -= len;
+    if (t.auto) t.auto = t.auto.filter(q => q.b < a || q.b >= b).map(q => (q.b >= b ? { ...q, b: q.b - len } : q));
+  }
+  p.markers = p.markers.filter(m => m.b < a || m.b >= b); for (const m of p.markers) if (m.b >= b) m.b -= len;
+}
+
+/* ---------- drawn volume: points of { b: beat, v: 0 to 1 } joined by straight lines ---------- */
+export function autoAt(pts, b) {
+  if (!pts?.length) return 1; if (b <= pts[0].b) return pts[0].v;
+  for (let i = 1; i < pts.length; i++) if (b <= pts[i].b) { const x = pts[i - 1], y = pts[i]; return y.b === x.b ? y.v : x.v + ((y.v - x.v) * (b - x.b)) / (y.b - x.b); }
+  return pts[pts.length - 1].v;
+}
+
 // A backup or an older save may miss fields; anything unusable is dropped rather than crashing the studio.
 export function repair(raw) {
   const p = { ...newProject(), ...raw }, num = (x, d, lo, hi) => (Number.isFinite(+x) ? Math.min(hi, Math.max(lo, +x)) : d);
   p.name = String(p.name || 'New song').slice(0, 80); p.id = String(p.id);
   p.bpm = num(p.bpm, 100, 30, 300); p.meter = Math.round(num(p.meter, 4, 2, 7)); p.root = Math.round(num(p.root, 0, 0, 11));
   p.loop = { on: !!p.loop?.on, a: num(p.loop?.a, 0, 0, 1e5), b: num(p.loop?.b, 16, 0, 1e5) };
+  p.lyrics = String(p.lyrics || '').slice(0, 20000); p.master = { look: String(p.master?.look || 'off'), push: num(p.master?.push, 0.5, 0, 1) };
+  p.markers = (Array.isArray(p.markers) ? p.markers : []).filter(m => m && Number.isFinite(m.b) && m.b >= 0).map(m => ({ id: uid(), b: m.b, name: String(m.name || 'Section').slice(0, 24) })).sort((a, b) => a.b - b.b);
+  if (p.prog && !(Array.isArray(p.prog) && p.prog.length && p.prog.every(d => Number.isInteger(d) && d >= 0 && d < 7))) delete p.prog;
   p.tracks = (Array.isArray(p.tracks) ? p.tracks : []).filter(t => ['audio', 'drums', 'synth'].includes(t?.type)).map((t, i) => {
     const fx = {}; for (const k in FX0) fx[k] = num(t.fx?.[k], FX0[k], -24, 400);
     return {
       ...t, id: /^\w+$/.test(t.id) ? t.id : uid(), name: String(t.name || 'Track').slice(0, 60), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[i % COLORS.length],
       vol: num(t.vol, 0.8, 0, 1), pan: num(t.pan, 0, -1, 1), mute: !!t.mute, solo: !!t.solo, fx,
       ...(t.type === 'drums' ? { kit: KITS[t.kit] ? t.kit : 'trap' } : {}),
+      ...(t.auto ? { auto: (Array.isArray(t.auto) ? t.auto : []).filter(q => q && q.b >= 0 && Number.isFinite(q.b)).map(q => ({ b: q.b, v: num(q.v, 1, 0, 1) })).sort((a, b) => a.b - b.b) } : {}),
+      ...(t.sample ? { sample: { id: String(t.sample.id), root: num(t.sample.root, 60, 0, 127), name: String(t.sample.name || 'Sample').slice(0, 40) } } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).filter(c => c && Number.isFinite(c.start) && (t.type === 'audio' ? c.audioId && c.dur > 0 : c.plen > 0 && c.len > 0 && (t.type === 'drums' ? c.rows : Array.isArray(c.notes))))
         .map(c => ({ ...c, id: /^\w+$/.test(c.id) ? c.id : uid(), start: Math.max(0, c.start) })),
     };

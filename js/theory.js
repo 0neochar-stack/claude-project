@@ -24,3 +24,16 @@ export function snapNote(m, root, scale, prev = null) {
   if (prev !== null && Math.abs(prev - m) < dist + 0.3) return prev;
   return best;
 }
+
+// Chords and harmonies need seven notes, so five-note scales borrow from their parent.
+export const parentScale = s => ({ 'major pentatonic': 'major', 'minor pentatonic': 'minor', blues: 'minor', chromatic: 'major' }[s] || s);
+
+// Moves a note up or down the scale by whole steps of that scale
+export function scaleStep(m, steps, root, scale) {
+  const S = SCALES[parentScale(scale)], rel = m - root, oct = Math.floor(rel / 12), pc = rel - oct * 12;
+  let i = 0; for (let k = 0; k < S.length; k++) if (Math.abs(S[k] - pc) <= Math.abs(S[i] - pc)) i = k;
+  const j = i + steps, n = S.length;
+  return root + 12 * (oct + Math.floor(j / n)) + S[((j % n) + n) % n];
+}
+// The note at a degree of the scale, 0 = the key note, starting from `base`
+export const degree = (d, root, scale, base) => { let r = base + ((root - base) % 12 + 12) % 12; return scaleStep(r, d, r % 12, scale); };

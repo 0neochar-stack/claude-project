@@ -3,7 +3,7 @@ import { S, $, esc, icon, track, clip, commit, emit, lenText, toast } from './st
 import { pref } from './store.js';
 import { BEATS, KITS, PADS } from './drums.js';
 import { INSTRUMENTS } from './instruments.js';
-import { NOTES, SCALES, inScale, noteName } from './theory.js';
+import { NOTES, SCALES, inScale, noteName, scaleStep } from './theory.js';
 import { beatClip, FX0, setPatternBars } from './model.js';
 import * as audio from './audio.js';
 
@@ -36,8 +36,10 @@ function fxTab(t) {
   return `<div class="chips" role="group" aria-label="Sound presets">${Object.keys(VOICES).map(n => `<button id="fx-${n.replace(/ /g, '')}" data-act="voice" data-v="${n}" aria-pressed="${Object.keys(FX0).every(k => f[k] === (VOICES[n][k] ?? FX0[k]))}">${n}</button>`).join('')}</div>
   <div class="faders">${fader('fx-vol', 'Volume', t.vol, 0, 1, 0.01, faderDb, v => { t.vol = v; E.sync(); })}${fader('fx-low', 'Bass', f.low, -20, 12, 0.5, dbs, live('low'))}${fader('fx-mid', 'Middle', f.mid, -20, 12, 0.5, dbs, live('mid'))}${fader('fx-high', 'Treble', f.high, -20, 12, 0.5, dbs, live('high'))}
   ${fader('fx-lowcut', 'Rumble cut', f.lowcut, 0, 400, 10, v => (v ? v + ' Hz' : 'Off'), live('lowcut'))}${fader('fx-comp', 'Compressor', f.comp, 0, 1, 0.01, pct, live('comp'))}${fader('fx-drive', 'Drive', f.drive, 0, 1, 0.01, pct, live('drive'))}
+  ${fader('fx-chorus', 'Chorus', f.chorus, 0, 1, 0.01, pct, live('chorus'))}${fader('fx-pump', 'Pump on the beat', f.pump, 0, 1, 0.01, pct, live('pump'), () => E.refresh())}
   ${fader('fx-reverb', 'Reverb', f.reverb, 0, 1, 0.01, pct, live('reverb'))}${fader('fx-delay', 'Echo', f.delay, 0, 1, 0.01, pct, live('delay'))}${fader('fx-pan', 'Left / right', t.pan, -1, 1, 0.02, panText, v => { t.pan = v; E.sync(); })}
-  ${select('fx-dt', 'Echo time', f.delayTime, [[0.25, '1/16 note'], [0.5, '1/8 note'], [0.75, 'Dotted 1/8'], [1, '1/4 note'], [1.5, 'Dotted 1/4']], v => { f.delayTime = +v; E.sync(); })}</div>`;
+  ${select('fx-dt', 'Echo time', f.delayTime, [[0.25, '1/16 note'], [0.5, '1/8 note'], [0.75, 'Dotted 1/8'], [1, '1/4 note'], [1.5, 'Dotted 1/4']], v => { f.delayTime = +v; E.sync(); })}</div>
+  <div class="acts up"><button class="btn" id="a-auto" data-act="auto" aria-pressed="${S.auto}">${icon('auto')}${S.auto ? 'Done drawing volume' : 'Draw volume changes'}</button>${t.auto ? act('autoClear', 'Clear the line') : ''}</div>`;
 }
 
 function audioTab(t, c) {
@@ -51,6 +53,17 @@ function audioTab(t, c) {
     <div class="row2">${select('tu-root', 'Key', p.root, NOTES.map((n, i) => [i, n]), v => { p.root = +v; commit(); })}${select('tu-scale', 'Scale', p.scale, Object.keys(SCALES).map(s => [s, s[0].toUpperCase() + s.slice(1)]), v => { p.scale = v; commit(); })}</div>
     <div class="faders two">${fader('tu-amt', 'Strength', st.amount, 0, 1, 0.05, pct, v => { S.tuneDraft.amount = v; })}${fader('tu-spd', 'Glide', st.speed, 0, 200, 5, v => (v < 8 ? 'Robotic' : v < 60 ? 'Tight' : 'Natural') + ` (${v} ms)`, v => { S.tuneDraft.speed = v; })}</div>
     <div class="acts"><button class="btn main" id="a-tune" data-act="tune" ${busy ? 'disabled' : ''}>${busy ? 'Tuning' : c.tune ? 'Tune again' : 'Tune this clip'}</button>${c.tune && !busy ? act('untune', 'Back to original') : ''}</div></section></div>`;
+}
+
+const HARM = [['up3', 'Third above'], ['up5', 'Fifth above'], ['dn3', 'Third below'], ['oct', 'Octave up'], ['sub', 'Octave down']];
+function toolsTab(t, c) {
+  if (!c) return '<div class="empty"><p>Tap a recording first. Then you can add harmonies, clean up noise, change its speed or pitch, or turn it into an instrument.</p></div>';
+  const off = S.busy ? 'disabled' : '', b = (name, label, v = '') => `<button class="btn" id="x-${name}${v}" data-act="${name}" ${v ? `data-v="${v}"` : ''} ${off}>${label}</button>`;
+  return `<div class="cols three"><section><h3>Add voices <small>in ${NOTES[S.p.root]} ${esc(S.p.scale)}</small></h3><div class="acts">${HARM.map(([k, n]) => b('harm', n, k)).join('')}${b('double', 'Double it')}</div>
+    <h3 class="gap">Fix it</h3><div class="acts">${b('denoise', 'Clean up noise')}${b('level', 'Even out volume')}${b('reverse', 'Reverse')}</div></section>
+  <section><h3>Speed and pitch</h3>${fader('ct-speed', 'Speed', S.speed, 50, 200, 1, v => v + '%', v => { S.speed = v; })}<div class="acts">${b('speedClip', 'Change speed')}${b('fitClip', 'Match song tempo')}</div>
+    <div class="up">${fader('ct-semi', 'Pitch', S.semis, -12, 12, 1, v => (v > 0 ? '+' : '') + v + (Math.abs(v) === 1 ? ' semitone' : ' semitones'), v => { S.semis = v; })}</div><div class="acts">${b('shiftClip', 'Change pitch')}</div></section>
+  <section><h3>Turn it into</h3><div class="acts">${b('hum', 'Notes, from humming')}${b('toInst', 'An instrument')}</div><div class="row2 up">${select('ct-pad', 'A drum pad', S.pad, PADS, v => { S.pad = v; })}${b('toPad', 'Put on pad')}</div><p class="tip">Everything here can be undone. Harmonies and doubles go on their own track.</p></section></div>`;
 }
 
 function micTab() {
@@ -71,7 +84,7 @@ function beatTab(t, c) {
   <div class="steps" id="steps" style="--n:${n}"><div class="now" id="now"></div>${PADS.map(([k, name]) => `<div class="srow"><button class="lab" id="pd-${k}" data-act="hear" data-v="${k}">${name}</button>${c.rows[k].map((v, i) => `<button class="st v${v}${i % m === 0 && i ? ' bar1' : i % 4 === 0 ? ' b1' : ''}" data-k="${k}" data-i="${i}" id="st-${k}-${i}" aria-label="${name} step ${i + 1}" aria-pressed="${!!v}"></button>`).join('')}</div>`).join('')}</div>${beatPicker(t)}`;
 }
 
-const padsTab = () => `<div class="pads">${PADS.map(([k, n], i) => `<button data-pad="${k}" id="pad-${k}">${n}<small>${i + 1}</small></button>`).join('')}</div><p class="tip">Press record, then tap. Hits line up to the nearest 1/16.</p>`;
+const padsTab = () => `<div class="pads">${PADS.map(([k, n], i) => `<button data-pad="${k}" id="pad-${k}">${n}<small>${track().pads?.[k] ? 'Your sound' : i + 1}</small></button>`).join('')}</div><p class="tip">Press record, then tap. Hits line up to the nearest 1/16.</p><div class="bar up">${select('padsel', 'Change a pad', S.pad, PADS, v => { S.pad = v; draw(); })}${act('loadPad', 'Use your own sound', 'file')}${track().pads?.[S.pad] ? act('resetPad', 'Back to the kit sound') : ''}</div>`;
 
 export const LO = 24, HI = 96, RH = 18;
 const BP = () => (innerWidth < 620 ? 56 : 68);
@@ -80,11 +93,16 @@ function notesTab(t, c) {
   if (!c) return `<div class="bar">${inst}${act('newclip', 'New notes at playhead', 'plus')}</div><div class="empty"><p>${t.clips.length ? 'Tap a clip to see its notes.' : 'Add a clip and draw notes, or press record and play the keys.'}</p></div>`;
   const p = S.p, w = BP(); let rows = '';
   for (let m = HI; m >= LO; m--) rows += `<div class="pr${inScale(m, p.root, p.scale) ? '' : ' off'}${(m - p.root) % 12 === 0 ? ' root' : ''}"><span>${(m - p.root) % 12 === 0 || m % 12 === 0 ? noteName(m) : ''}</span></div>`;
-  return `<div class="bar">${inst}${select('blen', 'Length', c.plen / p.meter, bars(c), v => { setPatternBars(p, c, +v); commit(); E.refresh(); })}${select('nlen', 'New note', S.nlen, [[0.25, '1/16'], [0.5, '1/8'], [1, '1/4'], [2, '1/2'], [4, 'Whole']], v => { S.nlen = +v; })}
-    <div class="acts">${act('oct', 'Octave down', '', 'data-v="-12"')}${act('oct', 'Octave up', '', 'data-v="12"')}${act('quant', 'Tidy timing')}</div>${clipActs()}</div>
+  return `<div class="bar">${inst}${select('blen', 'Length', c.plen / p.meter, bars(c), v => { setPatternBars(p, c, +v); commit(); E.refresh(); })}${select('nlen', 'New note', S.nlen, [[0.25, '1/16'], [0.5, '1/8'], [1, '1/4'], [2, '1/2'], [4, 'Whole']], v => { S.nlen = +v; })}${chordPick('Adds')}
+    <div class="acts">${act('oct', 'Octave down', '', 'data-v="-12"')}${act('oct', 'Octave up', '', 'data-v="12"')}${act('quant', 'Tidy timing')}${act('arp', 'Arpeggiate')}</div>${clipActs()}</div>
   <div class="roll" id="roll"><div class="paper" id="paper" style="width:${c.plen * w}px;--b:${w}px;--m:${w * p.meter}px"><div class="now" id="now"></div>${rows}${c.notes.map((n, i) => `<div class="note" data-i="${i}" style="left:${n.t * w}px;top:${(HI - n.m) * RH}px;width:${Math.max(8, n.d * w - 1)}px;opacity:${0.55 + 0.45 * (n.v ?? 0.8)}"><i></i></div>`).join('')}</div></div><p class="tip">Tap to add a note, tap a note to remove it, drag to move. Shaded rows are outside ${NOTES[p.root]} ${p.scale}.</p>`;
 }
-const instPick = t => select('inst', 'Sound', t.inst, Object.entries(INSTRUMENTS).map(([k, v]) => [k, v.name]), v => { t.inst = v; commit(); const m = v === 'sub' || v === 'bass808' ? 36 : 60; E.noteOn(t, m); setTimeout(() => E.noteOff(t, m), 350); });
+const chordPick = label => select('chord', label, S.chord, [[1, 'One note'], [3, 'Chord'], [4, 'Big chord']], v => { S.chord = +v; });
+// In chord mode each note brings the rest of its chord, staying inside the key
+const stack = m => [m, ...[2, 4, 6].slice(0, S.chord - 1).map(d => scaleStep(m, d, S.p.root, S.p.scale))].filter((n, i, a) => a.indexOf(n) === i);
+const own = t => (t.inst === 'sample' ? `<div class="acts">${act('loadSample', t.sample ? 'Change sound' : 'Load a sound', 'file')}</div>${t.sample ? select('sroot', esc(t.sample.name).slice(0, 24) + ' is a', t.sample.root, Array.from({ length: 61 }, (_, i) => [i + 30, noteName(i + 30)]), v => { t.sample.root = +v; }) : ''}` : '');
+const instPick = t => instSelect(t) + own(t);
+const instSelect = t => select('inst', 'Sound', t.inst, [...Object.entries(INSTRUMENTS).map(([k, v]) => [k, v.name]), ['sample', 'Your own sound']], v => { t.inst = v; commit(); const m = v === 'sub' || v === 'bass808' ? 36 : 60; E.noteOn(t, m); setTimeout(() => E.noteOff(t, m), 350); });
 
 const KEYMAP = 'awsedftgyhujkolp';
 function keysTab(t) {
@@ -95,19 +113,24 @@ function keysTab(t) {
     const m = base + i, black = [1, 3, 6, 8, 10].includes(i % 12), on = inScale(m, S.p.root, S.p.scale);
     w += `<div class="k ${black ? 'bk' : 'wk'}${on ? '' : ' off'}" data-m="${m}" style="left:${((black ? x - 0.3 : x) / whites) * 100}%;width:${((black ? 0.6 : 1) / whites) * 100}%"><span>${i % 12 === 0 ? noteName(m) : (KEYMAP[i] || '').toUpperCase()}</span></div>`; if (!black) x++;
   }
-  return `<div class="bar">${instPick(t)}<div class="acts">${act('shiftoct', 'Lower', '', 'data-v="-1"')}${act('shiftoct', 'Higher', '', 'data-v="1"')}</div></div><div class="piano" id="piano">${w}</div><p class="tip">Dotted keys are in ${NOTES[S.p.root]} ${S.p.scale}. On a computer, play with A to L.</p>`;
+  return `<div class="bar">${instPick(t)}${chordPick('Each key plays')}<div class="acts">${act('shiftoct', 'Lower', '', 'data-v="-1"')}${act('shiftoct', 'Higher', '', 'data-v="1"')}</div></div><div class="piano" id="piano">${w}</div><p class="tip">Dotted keys are in ${NOTES[S.p.root]} ${S.p.scale}. On a computer, play with A to L.</p>`;
 }
 
-const TABS = { audio: [['clip', 'Recording'], ['fx', 'Sound'], ['mic', 'Mic']], drums: [['clip', 'Beat'], ['play', 'Pads'], ['fx', 'Sound']], synth: [['clip', 'Notes'], ['play', 'Keys'], ['fx', 'Sound']] };
+const TABS = { audio: [['clip', 'Recording'], ['tools', 'Tools'], ['fx', 'Sound'], ['mic', 'Mic']], drums: [['clip', 'Beat'], ['play', 'Pads'], ['fx', 'Sound']], synth: [['clip', 'Notes'], ['play', 'Keys'], ['fx', 'Sound']] };
 
 let lastClip = null;
 export function draw() {
   const el = $('#panel'), t = track(), c = clip(); H = {};
+  if (S.lyrics) {
+    document.body.classList.remove('closed'); const y = $('#lyr')?.scrollTop; el.style.setProperty('--c', '#ffc93c');
+    el.innerHTML = `<div class="ptop"><b class="pname still">Lyrics</b><span class="fill"></span><button class="ico" id="ly-x" data-act="lyrics" aria-label="Close lyrics">${icon('x')}</button></div><textarea id="lyr" aria-label="Lyrics" placeholder="Write your words here. They stay with this song." spellcheck="true" maxlength="20000"></textarea>`;
+    $('#lyr').value = S.p.lyrics; if (y) $('#lyr').scrollTop = y; return;
+  }
   document.body.classList.toggle('closed', !S.panel || !t);
   if (!t) { el.innerHTML = ''; return; }
   const tabs = TABS[t.type]; if (!tabs.some(([k]) => k === S.tab)) S.tab = 'clip';
   const keep = ['#pbody', '#steps', '#roll'].map(q => { const n = $(q); return n && [q, n.scrollLeft, n.scrollTop]; }), focus = document.activeElement?.id;
-  const body = { clip: { audio: audioTab, drums: beatTab, synth: notesTab }[t.type], fx: fxTab, mic: micTab, play: t.type === 'drums' ? padsTab : keysTab }[S.tab];
+  const body = { clip: { audio: audioTab, drums: beatTab, synth: notesTab }[t.type], fx: fxTab, mic: micTab, tools: toolsTab, play: t.type === 'drums' ? padsTab : keysTab }[S.tab];
   el.style.setProperty('--c', t.color);
   el.innerHTML = `<div class="ptop"><button class="pname" id="p-name" data-act="track">${esc(t.name)}</button><div class="tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" id="tab-${k}" data-act="tab" data-v="${k}" aria-selected="${S.tab === k}">${n}</button>`).join('')}</div><button class="ico" id="p-fold" data-act="fold" aria-label="${S.panel ? 'Hide' : 'Show'} editor" aria-expanded="${S.panel}">${icon('down')}</button></div>${S.panel ? `<div class="pbody" id="pbody">${body(t, c)}</div>` : ''}`;
   for (const k of keep) { const n = k && $(k[0]); if (n) { n.scrollLeft = k[1]; n.scrollTop = k[2]; } }
@@ -126,7 +149,7 @@ export function tickNow(beat, playing) {
 
 export function setup(engine) {
   E = engine; const el = $('#panel');
-  el.addEventListener('input', e => { const h = H[e.target.id]; if (h?.set && !h.pick) { h.set(+e.target.value); $(`#${e.target.id}-o`).textContent = h.fmt(+e.target.value); } });
+  el.addEventListener('input', e => { if (e.target.id === 'lyr') { S.p.lyrics = e.target.value; commit(true); return; } const h = H[e.target.id]; if (h?.set && !h.pick) { h.set(+e.target.value); $(`#${e.target.id}-o`).textContent = h.fmt(+e.target.value); } });
   el.addEventListener('change', e => {
     const id = e.target.id, h = H[id];
     if (id === 'mic-count') return pref.set('count', e.target.checked);
@@ -155,7 +178,7 @@ export function setup(engine) {
     if (at < 0) return blip(m);
     // a tap on the hairline beside a note still means that note, so copies never stack up
     const on = c.notes.findIndex(n => n.m === m && at > n.t - 0.25 && at < n.t + n.d);
-    if (on >= 0) c.notes.splice(on, 1); else { c.notes.push({ m, t: at, d: Math.min(S.nlen, c.plen - at), v: 0.8 }); blip(m); }
+    if (on >= 0) c.notes.splice(on, 1); else { for (const x of stack(m)) if (x <= HI && !c.notes.some(n => n.m === x && Math.abs(n.t - at) < 0.05)) { c.notes.push({ m: x, t: at, d: Math.min(S.nlen, c.plen - at), v: 0.8 }); blip(x); } }
     commit();
   });
   const blip = m => { if (E.playing) return; const t = track(); E.noteOn(t, m); setTimeout(() => E.noteOff(t, m), 220); };
@@ -179,8 +202,8 @@ export function setup(engine) {
 
   /* piano: several fingers, and sliding from key to key */
   const down = new Map();
-  const press = (id, k) => { lift(id); if (!k) return; const m = +k.dataset.m, t = track(); down.set(id, { m, t, k }); k.classList.add('hit'); E.noteOn(t, m); };
-  const lift = id => { const d = down.get(id); if (!d) return; down.delete(id); d.k.classList.remove('hit'); E.noteOff(d.t, d.m); };
+  const press = (id, k) => { lift(id); if (!k) return; const ms = stack(+k.dataset.m), t = track(); down.set(id, { ms, t, k }); k.classList.add('hit'); ms.forEach(m => E.noteOn(t, m, ms.length > 1 ? 0.6 : 0.8)); };
+  const lift = id => { const d = down.get(id); if (!d) return; down.delete(id); d.k.classList.remove('hit'); d.ms.forEach(m => { if (![...down.values()].some(o => o.t === d.t && o.ms.includes(m))) E.noteOff(d.t, m); }); };
   addEventListener('pointermove', e => { const d = down.get(e.pointerId); if (!d) return; const k = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.k'); if (k !== d.k) { if (k) press(e.pointerId, k); } });
   addEventListener('pointerup', e => lift(e.pointerId)); addEventListener('pointercancel', e => lift(e.pointerId));
   const held = new Set();

@@ -1,7 +1,7 @@
 // The arrangement: track heads, clips, ruler and playhead.
 import { S, $, esc, icon, clip, commit, emit, snapTo } from './state.js';
 import { pref } from './store.js';
-import { beatClip, clipBeats, collect, noteClip, songEnd, spb } from './model.js';
+import { autoAt, beatClip, clipBeats, collect, noteClip, songEnd, spb } from './model.js';
 import { PEAK_RATE } from './dsp.js';
 import * as audio from './audio.js';
 
@@ -29,6 +29,13 @@ function picture(t, c) {
   return svg(ev.map(e => `M${x(e.beat)} ${(88 - ((e.m - lo) / (hi - lo)) * 76).toFixed(1)}h${Math.max(2, (e.dur / spb(S.p) / c.len) * 1000 - 2).toFixed(1)}`).join(''), 'hits');
 }
 
+// The drawn volume line over a track. 8% margins keep the top and bottom points easy to grab.
+const ay = v => 8 + (1 - v) * 84;
+function autoHtml(t) {
+  const W = totalBeats(), pts = t.auto || [], line = pts.length ? [[0, pts[0].v], ...pts.map(q => [q.b, q.v]), [W, pts[pts.length - 1].v]] : [[0, 1], [W, 1]];
+  return `<svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${line.map(([b, v]) => `${b.toFixed(3)},${ay(v).toFixed(1)}`).join(' ')}"/></svg>${pts.map((q, i) => `<i data-p="${i}" style="left:${q.b * S.ppb}px;top:${ay(q.v)}%"></i>`).join('')}`;
+}
+
 const clipHtml = (t, c) => `<div class="clip${c.id === S.cid ? ' sel' : ''}" data-c="${c.id}" tabindex="0" role="button" aria-label="${esc(c.name || t.name)} clip, bar ${Math.floor(c.start / S.p.meter) + 1}" style="left:${c.start * S.ppb}px;width:${Math.max(6, clipBeats(S.p, c) * S.ppb)}px">${picture(t, c)}<b>${esc(c.name || (t.type === 'audio' ? '' : t.name))}${c.tune ? ' · tuned' : ''}</b><i class="l"></i><i class="r"></i></div>`;
 
 export function draw() {
@@ -36,14 +43,14 @@ export function draw() {
   el.style.setProperty('--head', H + 'px'); el.style.setProperty('--bar', barPx + 'px'); el.style.setProperty('--beat', (S.ppb < 9 ? barPx : S.ppb) + 'px');
   let nums = ''; for (let b = 0; b * barPx < W; b += every) nums += `<span style="left:${b * barPx}px">${b + 1}</span>`;
   el.innerHTML = `<div class="sheet" style="width:${H + W}px">
-    <div class="ruler"><div class="corner"><button id="zout" data-act="zoom" data-v="0.75" aria-label="Zoom out">${icon('minus')}</button><button id="zin" data-act="zoom" data-v="1.333" aria-label="Zoom in">${icon('plus')}</button></div>
-      <div class="nums" id="ruler">${nums}${p.loop.on ? `<div class="loop" id="loopbar" style="left:${p.loop.a * S.ppb}px;width:${(p.loop.b - p.loop.a) * S.ppb}px"><i class="l"></i><i class="r"></i></div>` : ''}</div></div>
+    <div class="ruler${p.markers.length ? ' tall' : ''}"><div class="corner"><button id="zout" data-act="zoom" data-v="0.75" aria-label="Zoom out">${icon('minus')}</button><button id="zin" data-act="zoom" data-v="1.333" aria-label="Zoom in">${icon('plus')}</button></div>
+      <div class="nums" id="ruler">${nums}${p.markers.map((m, i) => `<button class="mark" id="mm-${i}" data-act="goto" data-b="${m.b}" style="left:${m.b * S.ppb}px">${esc(m.name)}</button>`).join('')}${p.loop.on ? `<div class="loop" id="loopbar" style="left:${p.loop.a * S.ppb}px;width:${(p.loop.b - p.loop.a) * S.ppb}px"><i class="l"></i><i class="r"></i></div>` : ''}</div></div>
     ${p.tracks.map(t => `<div class="row${t.id === S.tid ? ' on' : ''}${t.mute ? ' muted' : ''}" data-t="${t.id}" style="--c:${t.color}">
       <div class="head"><button class="name" id="n-${t.id}" data-act="pick" title="${esc(t.name)}">${icon({ audio: 'mic', drums: 'drum', synth: 'keys' }[t.type])}<span>${esc(t.name)}</span></button>
         <div class="mix"><button id="m-${t.id}" data-act="mute" aria-pressed="${t.mute}" aria-label="Mute ${esc(t.name)}">M</button><button id="s-${t.id}" data-act="solo" aria-pressed="${t.solo}" aria-label="Solo ${esc(t.name)}">S</button><input type="range" id="v-${t.id}" data-vol min="0" max="1" step="0.01" value="${t.vol}" aria-label="${esc(t.name)} volume"></div>
         <div class="meter"><i></i></div></div>
-      <div class="lane">${t.clips.map(c => clipHtml(t, c)).join('')}${!t.clips.length ? `<p>${{ audio: 'Press record to sing or play here', drums: 'Double-tap to add a beat', synth: 'Double-tap to add notes' }[t.type]}</p>` : ''}</div></div>`).join('')}
-    <div class="adds"><div><button id="add-audio" data-act="add" data-kind="audio">${icon('mic')}Voice or instrument</button><button id="add-drums" data-act="add" data-kind="drums">${icon('drum')}Drums</button><button id="add-keys" data-act="add" data-kind="keys">${icon('keys')}Keys</button><button id="add-bass" data-act="add" data-kind="bass">${icon('bass')}Bass</button><button id="add-file" data-act="pickAudio">${icon('file')}Audio file</button></div></div>
+      <div class="lane">${t.clips.map(c => clipHtml(t, c)).join('')}${!t.clips.length ? `<p>${{ audio: 'Press record to sing or play here', drums: 'Double-tap to add a beat', synth: 'Double-tap to add notes' }[t.type]}</p>` : ''}${S.auto && t.id === S.tid ? `<div class="auto">${autoHtml(t)}</div>` : ''}</div></div>`).join('')}
+    <div class="adds"><div><button id="add-audio" data-act="add" data-kind="audio">${icon('mic')}Voice or instrument</button><button id="add-drums" data-act="add" data-kind="drums">${icon('drum')}Drums</button><button id="add-keys" data-act="add" data-kind="keys">${icon('keys')}Keys</button><button id="add-bass" data-act="add" data-kind="bass">${icon('bass')}Bass</button><button id="add-file" data-act="pickAudio">${icon('file')}Audio file</button><button id="add-loop" data-act="loops">${icon('loops')}Loops</button></div></div>
     <div id="ph"></div></div>`;
   el.scrollLeft = sx; el.scrollTop = sy; place(E.position());
 }
@@ -87,6 +94,15 @@ export function setup(engine) {
         bar.style.left = L.a * S.ppb + 'px'; bar.style.width = (L.b - L.a) * S.ppb + 'px';
       }, m => { if (m) { commit(); E.refresh(); } });
     }
+    const au = e.target.closest('.auto');
+    if (au) {
+      e.preventDefault(); const t = rowOf(au), box = au.getBoundingClientRect(), v = q => Math.min(1, Math.max(0, 1 - (((q.clientY - box.top) / box.height) * 100 - 8) / 84)); t.auto ||= [];
+      let q = t.auto.find(x => Math.hypot(x.b * S.ppb - (e.clientX - box.left), (ay(x.v) / 100) * box.height - (e.clientY - box.top)) < (e.pointerType === 'mouse' ? 11 : 20)); const had = !!q;
+      if (!q) { q = { b: Math.max(0, snapTo(beatAt(e), S.snap && 0.25)), v: v(e) }; if (Math.abs(q.v - autoAt(t.auto, q.b)) < 0.07) q.v = autoAt(t.auto, q.b); t.auto.push(q); }
+      const show = () => { t.auto.sort((a, b) => a.b - b.b); au.innerHTML = autoHtml(t); }; show(); const b0 = q.b;
+      return drag(e, (d, m) => { q.b = Math.max(0, S.snap ? snapTo(b0 + d, 0.25) : b0 + d); q.v = v(m); show(); }, moved => { if (had && !moved) t.auto.splice(t.auto.indexOf(q), 1); if (!t.auto.length) delete t.auto; commit(); E.refresh(); });
+    }
+    if (e.target.closest('.mark')) return;
     if (e.target.closest('#ruler')) { E.seek(snapTo(Math.max(0, beatAt(e)), S.snap)); place(E.position()); return drag(e, (d, q) => { E.pos = Math.max(0, beatAt(q)); if (!E.playing) place(E.pos); }, (m, q) => { if (m) { E.seek(Math.max(0, snapTo(beatAt(q)))); place(E.position()); } }); }
     const ce = e.target.closest('.clip'); if (!ce) return;
     const t = rowOf(ce), c = t.clips.find(x => x.id === ce.dataset.c), was = S.cid === c.id;
@@ -117,7 +133,7 @@ export function setup(engine) {
     });
   });
   el.addEventListener('click', e => {
-    if (el.dataset.dragged || e.target.closest('button,input,.ruler,.adds')) return;
+    if (el.dataset.dragged || e.target.closest('button,input,.ruler,.adds,.auto')) return;
     const t = rowOf(e.target); if (!t) return;
     const ce = e.target.closest('.clip');
     if (ce) { if (S.cid !== ce.dataset.c) { S.tid = t.id; S.cid = ce.dataset.c; S.tab = 'clip'; S.panel = true; emit(); } return; }
