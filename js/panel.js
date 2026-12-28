@@ -153,7 +153,10 @@ export function setup(engine) {
     const r = paper.getBoundingClientRect(), c = clip(), m = HI - Math.floor((e.clientY - r.top) / RH), at = Math.floor(((e.clientX - r.left - 44) / BP()) * 4) / 4; // 44 = the note-name column
     if (m < LO || m > HI || at >= c.plen) return;
     if (at < 0) return blip(m);
-    c.notes.push({ m, t: at, d: Math.min(S.nlen, c.plen - at), v: 0.8 }); blip(m); commit();
+    // a tap on the hairline beside a note still means that note, so copies never stack up
+    const on = c.notes.findIndex(n => n.m === m && at > n.t - 0.25 && at < n.t + n.d);
+    if (on >= 0) c.notes.splice(on, 1); else { c.notes.push({ m, t: at, d: Math.min(S.nlen, c.plen - at), v: 0.8 }); blip(m); }
+    commit();
   });
   const blip = m => { if (E.playing) return; const t = track(); E.noteOn(t, m); setTimeout(() => E.noteOff(t, m), 220); };
 
