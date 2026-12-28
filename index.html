@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spare Room studio</title>
+<meta name="claude:search" content="A free multitrack music studio that runs in the browser, in the style of BandLab, GarageBand or another DAW. Record vocals or instruments, build beats on a drum grid, draw notes on a piano roll, mix with effects and auto-pitch, and export MP3, WAV or stems. Bright cobalt bars around a timeline of coloured tracks.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2742d6">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/studio.css">
+</head>
+<body>
+<header>
+  <button class="ico" id="menu" data-act="menu" data-icon="menu" aria-label="Songs and menu"></button>
+  <div class="song"><input id="title" aria-label="Song name" maxlength="80" autocomplete="off" spellcheck="false"><small id="saved" role="status"></small></div>
+  <button class="tag" id="tempo" data-act="song" aria-label="Change tempo"></button><button class="tag" id="key" data-act="song" aria-label="Change key"></button>
+  <label class="snap" for="snap"><span>Snap</span><select id="snap"><option value="bar">Bar</option><option value="1">Beat</option><option value="0.5">1/8</option><option value="0.25">1/16</option><option value="0">Off</option></select></label>
+  <button class="ico" id="undo" data-act="undo" data-icon="undo" aria-label="Undo"></button><button class="ico" id="redo" data-act="redo" data-icon="redo" aria-label="Redo"></button>
+  <button class="save" id="save" data-act="exportDlg">Save</button><claude-share></claude-share>
+</header>
+<main id="tl" aria-label="Tracks"></main>
+<section id="panel" aria-label="Editor"></section>
+<footer>
+  <div class="read"><b id="pos">1.1</b><small id="secs">0:00</small></div>
+  <div class="trans"><button id="start" data-act="start" data-icon="start" aria-label="Back to start"></button><button id="play" class="big" data-act="play" data-icon="play" aria-label="Play"></button><button id="rec" class="big" data-act="rec" data-icon="rec" aria-label="Record" aria-pressed="false"></button></div>
+  <div class="opts"><button id="loop" data-act="loop" data-icon="loop" aria-label="Loop" aria-pressed="false"></button><button id="metro" data-act="metro" data-icon="metro" aria-label="Metronome" aria-pressed="false"></button></div>
+</footer>
+<dialog id="dlg"></dialog>
+<input type="file" id="file" hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>This studio needs JavaScript turned on.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
