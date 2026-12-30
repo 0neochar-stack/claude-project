@@ -138,7 +138,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .fxname{width:100%;height:30px;border-radius:8px;background:var(--bg);font:500 14px var(--ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}.fxname:hover{background:var(--line)}
 .slot{display:flex;gap:8px;height:var(--fh);align-items:stretch}.slot .meter{position:relative;inset:auto;width:8px;height:100%}.up:not(div){margin:0}.slot .up{position:relative;width:34px;height:var(--fh)}.slot .up input{position:absolute;left:50%;top:50%;width:var(--fh);transform:translate(-50%,-50%) rotate(-90deg);touch-action:none}
 .strip>output{font:500 14px var(--ui);color:var(--mute);font-variant-numeric:tabular-nums}.strip .mix button{width:38px;height:32px;background:var(--bg)}
-.whole{--c:var(--cur);width:128px}.whole .slot .meter{width:22px;border-radius:6px}.whole .tip{text-align:center;margin:0}
+.whole{--c:var(--cur);width:128px}[data-tone=light] .whole .tile{color:#fff}.whole .slot .meter{width:22px;border-radius:6px}.whole .tip{text-align:center;margin:0}
 
 /* ---------- beat grid, pads, notes, keys ---------- */
 .steps{overflow-x:auto;position:relative;margin:0 -14px 14px;padding:3px 14px 6px 0}.srow{display:grid;grid-template-columns:84px repeat(var(--n),minmax(34px,1fr));gap:3px;margin-bottom:3px;width:max(100%,calc(84px + var(--n)*37px))}

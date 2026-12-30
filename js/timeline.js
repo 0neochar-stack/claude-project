@@ -10,7 +10,7 @@ let E; // engine
 const tl = () => $('#tl');
 export const headW = () => (innerWidth < 620 ? 116 : wide() ? 244 : 190);
 export const badge = t => icon(t.icon || { audio: 'mic', drums: 'drum', synth: t.inst === 'sample' ? 'file' : ['sub', 'bass808', 'reese'].includes(t.inst) ? 'bass' : 'keys' }[t.type]);
-export const panText = v => (Math.abs(v) < 0.02 ? 'Centre' : `${Math.round(Math.abs(v) * 100)} ${v < 0 ? 'left' : 'right'}`);
+export const panText = v => (Math.abs(v) < 0.02 ? 'Center' : `${Math.round(Math.abs(v) * 100)} ${v < 0 ? 'left' : 'right'}`);
 export const totalBeats = () => Math.max(16 * S.p.meter, Math.ceil((songEnd(S.p) + 8 * S.p.meter) / S.p.meter) * S.p.meter);
 
 export function wavePath(pk, from, dur, max = 1400) {
