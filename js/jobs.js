@@ -10,6 +10,7 @@ export const JOBS = {
   shift: a => lab.pitchShift(a.channels, a.rate, a.opts.semis),
   denoise: a => lab.denoise(a.channels, a.rate),
   level: a => lab.level(a.channels, a.rate),
+  split: a => lab.splitMix(a.channels, a.rate),
   reverse: a => lab.reverse(a.channels),
   hum: a => lab.humNotes(a.channels, a.rate, a.opts),
   listen: a => ({ bpm: lab.findTempo(a.channels, a.rate), key: lab.findKey(a.channels, a.rate) }),

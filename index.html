@@ -3,22 +3,21 @@
 <head>
 <meta charset="utf-8">
 <title>Spare Room studio</title>
-<meta name="claude:search" content="A free multitrack music studio that runs in the browser, in the style of BandLab, GarageBand or another DAW. Record vocals or instruments, build beats on a drum grid, draw notes on a piano roll, add ready-made loops, harmonies and auto-pitch, sample your own sounds, master, and export MP3, WAV, MIDI or stems. Bright cobalt bars around a timeline of coloured tracks.">
+<meta name="claude:search" content="A free multitrack music studio that runs in the browser, in the style of BandLab, GarageBand or another DAW. Record vocals or instruments, build beats on a drum grid, draw notes on a piano roll, add ready-made loops, harmonies and auto-pitch, sample your own sounds, master, and export MP3, WAV, MIDI or stems. It also has a mixer, a looper pad wall, guitar amps and song versions. A dark studio with coloured tracks, in a choice of six painted rooms.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#2742d6">
+<meta name="theme-color" content="#0d0f24">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/studio.css">
 </head>
 <body>
 <header>
-  <button class="ico" id="menu" data-act="menu" data-icon="menu" aria-label="Songs and menu"></button>
+  <button class="ico" id="menu" data-act="menu" data-icon="menu" aria-label="Home and songs"></button>
   <div class="song"><input id="title" aria-label="Song name" maxlength="80" autocomplete="off" spellcheck="false"><small id="saved" role="status"></small></div>
   <button class="tag" id="tempo" data-act="song" aria-label="Change tempo"></button><button class="tag" id="key" data-act="song" aria-label="Change key"></button>
-  <button class="tag wide" id="h-loops" data-act="loops">Loops</button><button class="tag wide" id="h-lyrics" data-act="lyrics">Lyrics</button><button class="tag wide" id="h-master" data-act="master">Finish</button><button class="ico" id="tools" data-act="tools" data-icon="tools" aria-label="Tools"></button>
-  <label class="snap" for="snap"><span>Snap</span><select id="snap"><option value="bar">Bar</option><option value="1">Beat</option><option value="0.5">1/8</option><option value="0.25">1/16</option><option value="0">Off</option></select></label>
-  <button class="ico" id="undo" data-act="undo" data-icon="undo" aria-label="Undo"></button><button class="ico" id="redo" data-act="redo" data-icon="redo" aria-label="Redo"></button>
-  <button class="save" id="save" data-act="exportDlg">Save</button><claude-share></claude-share>
+  <div class="right"><label class="snap" for="snap"><span>Snap</span><select id="snap"><option value="bar">Bar</option><option value="1">Beat</option><option value="0.5">1/8</option><option value="0.25">1/16</option><option value="0">Off</option></select></label>
+  <button class="ico" id="tools" data-act="tools" data-icon="tools" aria-label="Tools"></button><button class="ico" id="undo" data-act="undo" data-icon="undo" aria-label="Undo"></button><button class="ico" id="redo" data-act="redo" data-icon="redo" aria-label="Redo"></button>
+  <button class="save" id="save" data-act="exportDlg">Save</button><claude-share></claude-share></div>
 </header>
 <main id="tl" aria-label="Tracks"></main>
 <section id="panel" aria-label="Editor"></section>
@@ -27,6 +26,10 @@
   <div class="trans"><button id="start" data-act="start" data-icon="start" aria-label="Back to start"></button><button id="play" class="big" data-act="play" data-icon="play" aria-label="Play"></button><button id="rec" class="big" data-act="rec" data-icon="rec" aria-label="Record" aria-pressed="false"></button></div>
   <div class="opts"><button id="loop" data-act="loop" data-icon="loop" aria-label="Loop" aria-pressed="false"></button><button id="metro" data-act="metro" data-icon="metro" aria-label="Metronome" aria-pressed="false"></button></div>
 </footer>
+<aside id="side" aria-label="Side panel"></aside>
+<nav id="rail" aria-label="Tools">
+  <button id="r-loops" data-act="loops"><i data-icon="loops"></i>Loops</button><button id="r-looper" data-act="looper"><i data-icon="wall"></i>Looper</button><button id="r-lyrics" data-act="lyrics"><i data-icon="text"></i>Lyrics</button><button id="r-sections" data-act="sections"><i data-icon="flag"></i>Sections</button><button id="r-master" data-act="master"><i data-icon="star"></i>Finish</button><button id="r-rooms" data-act="rooms"><i data-icon="roller"></i>Rooms</button><button id="r-more" data-act="tools"><i data-icon="tools"></i>More</button>
+</nav>
 <dialog id="dlg"></dialog>
 <input type="file" id="file" hidden>
 <div id="toast" role="status" aria-live="polite"></div>

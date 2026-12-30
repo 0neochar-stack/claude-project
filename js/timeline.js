@@ -1,5 +1,6 @@
 // The arrangement: track heads, clips, ruler and playhead.
-import { S, $, esc, icon, clip, commit, emit, snapTo } from './state.js';
+import { S, $, esc, icon, clip, commit, emit, snapTo, wide } from './state.js';
+import { knob } from './knob.js';
 import { pref } from './store.js';
 import { autoAt, beatClip, clipBeats, collect, noteClip, songEnd, spb } from './model.js';
 import { PEAK_RATE } from './dsp.js';
@@ -7,7 +8,9 @@ import * as audio from './audio.js';
 
 let E; // engine
 const tl = () => $('#tl');
-export const headW = () => (innerWidth < 620 ? 116 : 172);
+export const headW = () => (innerWidth < 620 ? 116 : wide() ? 244 : 190);
+export const badge = t => icon(t.icon || { audio: 'mic', drums: 'drum', synth: t.inst === 'sample' ? 'file' : ['sub', 'bass808', 'reese'].includes(t.inst) ? 'bass' : 'keys' }[t.type]);
+export const panText = v => (Math.abs(v) < 0.02 ? 'Centre' : `${Math.round(Math.abs(v) * 100)} ${v < 0 ? 'left' : 'right'}`);
 export const totalBeats = () => Math.max(16 * S.p.meter, Math.ceil((songEnd(S.p) + 8 * S.p.meter) / S.p.meter) * S.p.meter);
 
 export function wavePath(pk, from, dur, max = 1400) {
@@ -43,13 +46,13 @@ export function draw() {
   el.style.setProperty('--head', H + 'px'); el.style.setProperty('--bar', barPx + 'px'); el.style.setProperty('--beat', (S.ppb < 9 ? barPx : S.ppb) + 'px');
   let nums = ''; for (let b = 0; b * barPx < W; b += every) nums += `<span style="left:${b * barPx}px">${b + 1}</span>`;
   el.innerHTML = `<div class="sheet" style="width:${H + W}px">
-    <div class="ruler${p.markers.length ? ' tall' : ''}"><div class="corner"><button id="zout" data-act="zoom" data-v="0.75" aria-label="Zoom out">${icon('minus')}</button><button id="zin" data-act="zoom" data-v="1.333" aria-label="Zoom in">${icon('plus')}</button></div>
+    <div class="ruler${p.markers.length ? ' tall' : ''}"><div class="corner">${wide() ? `<button id="addtop" data-act="addMenu">${icon('plus')}Add track</button>` : ''}<button id="zout" data-act="zoom" data-v="0.75" aria-label="Zoom out">${icon('minus')}</button><button id="zin" data-act="zoom" data-v="1.333" aria-label="Zoom in">${icon('plus')}</button></div>
       <div class="nums" id="ruler">${nums}${p.markers.map((m, i) => `<button class="mark" id="mm-${i}" data-act="goto" data-b="${m.b}" style="left:${m.b * S.ppb}px">${esc(m.name)}</button>`).join('')}${p.loop.on ? `<div class="loop" id="loopbar" style="left:${p.loop.a * S.ppb}px;width:${(p.loop.b - p.loop.a) * S.ppb}px"><i class="l"></i><i class="r"></i></div>` : ''}</div></div>
-    ${p.tracks.map(t => `<div class="row${t.id === S.tid ? ' on' : ''}${t.mute ? ' muted' : ''}" data-t="${t.id}" style="--c:${t.color}">
-      <div class="head"><button class="name" id="n-${t.id}" data-act="pick" title="${esc(t.name)}">${icon({ audio: 'mic', drums: 'drum', synth: 'keys' }[t.type])}<span>${esc(t.name)}</span></button>
-        <div class="mix"><button id="m-${t.id}" data-act="mute" aria-pressed="${t.mute}" aria-label="Mute ${esc(t.name)}">M</button><button id="s-${t.id}" data-act="solo" aria-pressed="${t.solo}" aria-label="Solo ${esc(t.name)}">S</button><input type="range" id="v-${t.id}" data-vol min="0" max="1" step="0.01" value="${t.vol}" aria-label="${esc(t.name)} volume"></div>
-        <div class="meter"><i></i></div></div>
-      <div class="lane">${t.clips.map(c => clipHtml(t, c)).join('')}${!t.clips.length ? `<p>${{ audio: 'Press record to sing or play here', drums: 'Double-tap to add a beat', synth: 'Double-tap to add notes' }[t.type]}</p>` : ''}${S.auto && t.id === S.tid ? `<div class="auto">${autoHtml(t)}</div>` : ''}</div></div>`).join('')}
+    ${p.tracks.map(t => `<div class="row${t.id === S.tid ? ' on' : ''}${t.mute ? ' muted' : ''}" data-t="${t.id}" style="--c:${t.color};--c2:${t.color}4d">
+      <div class="head"><span class="tile">${badge(t)}</span><button class="name" id="n-${t.id}" data-act="pick" title="${esc(t.name)}"><span>${esc(t.name)}</span></button>
+        <div class="mix"><button id="m-${t.id}" data-act="mute" aria-pressed="${t.mute}" aria-label="Mute ${esc(t.name)}">M</button><button id="s-${t.id}" data-act="solo" aria-pressed="${t.solo}" aria-label="Solo ${esc(t.name)}">S</button><input type="range" id="v-${t.id}" data-vol min="0" max="1" step="0.01" value="${t.vol}" aria-label="${esc(t.name)} volume"></div>${wide() ? knob('hp-' + t.id, 'Pan', t.pan, -1, 1, 0.02, panText, { cls: 'sm', attrs: `data-pan aria-label="${esc(t.name)} pan"` }) : ''}
+        <div class="meter" data-m="${t.id}"><i></i></div></div>
+      <div class="lane">${t.clips.map(c => clipHtml(t, c)).join('')}${!t.clips.length ? `<p>${{ audio: t.icon === 'guitar' || t.icon === 'bass' ? 'Plug in and press record' : 'Press record to sing or play here', drums: 'Double-tap to add a beat', synth: 'Double-tap to add notes' }[t.type]}</p>` : ''}${S.auto && t.id === S.tid ? `<div class="auto">${autoHtml(t)}</div>` : ''}</div></div>`).join('')}
     <div class="adds"><div><button id="add-audio" data-act="add" data-kind="audio">${icon('mic')}Voice or instrument</button><button id="add-drums" data-act="add" data-kind="drums">${icon('drum')}Drums</button><button id="add-keys" data-act="add" data-kind="keys">${icon('keys')}Keys</button><button id="add-bass" data-act="add" data-kind="bass">${icon('bass')}Bass</button><button id="add-file" data-act="pickAudio">${icon('file')}Audio file</button><button id="add-loop" data-act="loops">${icon('loops')}Loops</button></div></div>
     <div id="ph"></div></div>`;
   el.scrollLeft = sx; el.scrollTop = sy; place(E.position());
@@ -71,7 +74,7 @@ const rowOf = el => { const r = el.closest?.('.row'); return r && S.p.tracks.fin
 export function newClipAt(t, beat) {
   const m = S.p.meter, start = Math.max(0, Math.floor(beat / m + 1e-6) * m);
   const c = t.type === 'drums' ? beatClip(S.p, start, m * 4) : noteClip(start, m * 4, m * 4, []);
-  t.clips.push(c); S.tid = t.id; S.cid = c.id; S.tab = 'clip'; S.panel = true; commit(); return c;
+  t.clips.push(c); S.tid = t.id; S.cid = c.id; S.tab = 'clip'; S.mixer = false; S.panel = true; commit(); return c;
 }
 
 function drag(e, move, up) {
@@ -81,7 +84,7 @@ function drag(e, move, up) {
   addEventListener('pointermove', mv); addEventListener('pointerup', end); addEventListener('pointercancel', end);
 }
 
-export function setup(engine) {
+export function setup(engine, ondrop) {
   E = engine; const el = tl(); let last = [0, 0];
   el.addEventListener('pointerdown', e => {
     if (e.button || E.rec) return;
@@ -107,7 +110,7 @@ export function setup(engine) {
     const ce = e.target.closest('.clip'); if (!ce) return;
     const t = rowOf(ce), c = t.clips.find(x => x.id === ce.dataset.c), was = S.cid === c.id;
     if (e.pointerType !== 'mouse' && !was) return; // first touch selects, so a swipe can still scroll
-    if (!was) { S.tid = t.id; S.cid = c.id; S.tab = 'clip'; el.querySelectorAll('.clip.sel').forEach(x => x.classList.remove('sel')); ce.classList.add('sel'); }
+    if (!was) { S.tid = t.id; S.cid = c.id; S.tab = 'clip'; S.mixer = false; el.querySelectorAll('.clip.sel').forEach(x => x.classList.remove('sel')); ce.classList.add('sel'); }
     const o = { ...c }, side = e.target.tagName === 'I' ? e.target.className : '', sec = spb(S.p), len = clipBeats(S.p, c), buf = c.audioId && audio.buffer(c.audioId);
     drag(e, (d, q) => {
       ce.classList.add('dragging');
@@ -133,10 +136,10 @@ export function setup(engine) {
     });
   });
   el.addEventListener('click', e => {
-    if (el.dataset.dragged || e.target.closest('button,input,.ruler,.adds,.auto')) return;
+    if (el.dataset.dragged || e.target.closest('button,input,.knob,.ruler,.adds,.auto')) return;
     const t = rowOf(e.target); if (!t) return;
     const ce = e.target.closest('.clip');
-    if (ce) { if (S.cid !== ce.dataset.c) { S.tid = t.id; S.cid = ce.dataset.c; S.tab = 'clip'; S.panel = true; emit(); } return; }
+    if (ce) { if (S.cid !== ce.dataset.c) { S.tid = t.id; S.cid = ce.dataset.c; S.tab = 'clip'; S.mixer = false; S.panel = true; emit(); } return; }
     if (E.rec) return;
     const now = performance.now(), b = beatAt(e), lane = e.target.closest('.lane');
     if (lane && t.type !== 'audio' && now - last[0] < 380 && Math.abs(b - last[1]) * S.ppb < 24) { newClipAt(t, b); E.refresh(); return; }
@@ -145,8 +148,12 @@ export function setup(engine) {
     emit();
   });
   el.addEventListener('keydown', e => { const c = e.target.closest('.clip'); if (c && e.key === 'Enter') { S.tid = rowOf(c).id; S.cid = c.dataset.c; S.panel = true; emit(); } });
-  el.addEventListener('input', e => { if ('vol' in e.target.dataset) { rowOf(e.target).vol = +e.target.value; E.sync(); } });
-  el.addEventListener('change', e => { if ('vol' in e.target.dataset) commit(); });
+  el.addEventListener('input', e => { if ('vol' in e.target.dataset) { rowOf(e.target).vol = +e.target.value; E.sync(); } if ('pan' in e.target.dataset) { rowOf(e.target).pan = +e.target.value; E.sync(); } });
+  el.addEventListener('change', e => { if ('vol' in e.target.dataset || 'pan' in e.target.dataset) commit(); });
+  // Loops can be dragged in from the side panel
+  const loopOver = e => [...(e.dataTransfer?.types || [])].includes('text/loop');
+  el.addEventListener('dragover', e => { if (!loopOver(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; place(Math.max(0, Math.floor(beatAt(e) / S.p.meter) * S.p.meter)); });
+  el.addEventListener('drop', e => { if (!loopOver(e)) return; e.preventDefault(); ondrop?.(e.dataTransfer.getData('text/loop'), Math.max(0, Math.floor(beatAt(e) / S.p.meter) * S.p.meter), rowOf(e.target)); });
   el.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.004), e.clientX - el.getBoundingClientRect().left); } }, { passive: false });
   let pinch = 0;
   el.addEventListener('touchmove', e => {

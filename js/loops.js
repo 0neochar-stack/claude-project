@@ -40,3 +40,13 @@ export const LOOPS = [
   ...TU.map(([name, inst, bars], i) => ({ id: 't-' + i, cat: 'Melody', name, type: 'synth', inst, make: p => { const pr = progOf(p); return over(p, pr.length, b => bars[b % bars.length].map(([t, d, s, v]) => ({ m: degree(s + (bars.length === 1 ? pr[b] : 0), p.root, p.scale, 55), t, d, v }))); } })),
 ];
 export { SCALES };
+
+// Pad sets for the looper: [name, tempo, drums, bass, chords, melody]
+export const PACKS = [
+  ['Trap nights', 140, ['d-trap', 'd-drill', 'd-phonk', 'd-jersey'], ['b-0', 'b-1', 'b-2', 'b-6'], ['c-7', 'c-0', 'c-4', 'c-1'], ['t-1', 't-0', 't-2', 't-8']],
+  ['Lo-fi bedroom', 80, ['d-lofi', 'd-boombap', 'd-rnb', 'd-trap'], ['b-5', 'b-0', 'b-3', 'b-1'], ['c-2', 'c-1', 'c-8', 'c-0'], ['t-3', 't-0', 't-2', 't-8']],
+  ['House party', 124, ['d-house', 'd-jersey', 'd-amapiano', 'd-funk'], ['b-4', 'b-3', 'b-6', 'b-7'], ['c-3', 'c-5', 'c-6', 'c-0'], ['t-4', 't-5', 't-3', 't-7']],
+  ['Afro sun', 106, ['d-afro', 'd-amapiano', 'd-reggaeton', 'd-house'], ['b-4', 'b-5', 'b-0', 'b-7'], ['c-9', 'c-8', 'c-5', 'c-1'], ['t-3', 't-2', 't-7', 't-0']],
+  ['Night drive', 100, ['d-synthwave', 'd-rock', 'd-dnb', 'd-house'], ['b-3', 'b-6', 'b-5', 'b-4'], ['c-6', 'c-0', 'c-4', 'c-7'], ['t-5', 't-4', 't-6', 't-8']],
+  ['Band room', 112, ['d-rock', 'd-funk', 'd-boombap', 'd-synthwave'], ['b-7', 'b-5', 'b-3', 'b-6'], ['c-8', 'c-5', 'c-1', 'c-3'], ['t-7', 't-2', 't-5', 't-8']],
+];

@@ -13,17 +13,21 @@ There is nothing to install or build. To put it online, host this folder on any 
 
 ## What it does
 
-- **Record** a mic or instrument, with a count-in, metronome and timing correction
-- **Loops**: ready-made drums, bass, chords and melodies that follow your key and chords, and stay editable
+- **Start** from a home screen: sing, play guitar, make a beat, or have a full song idea made up for you
+- **Record** a mic or instrument, with a count-in, metronome and timing correction. Record round a loop to collect takes, then pick one
+- **Loops**: ready-made drums, bass, chords and melodies that follow your key and chords, and stay editable. Drag them onto the timeline on a computer
+- **Looper**: 6 sets of 16 pads that change on the bar, and one button to lay the jam out as tracks
 - **Beats**: 8 drum kits, 8 pads, a step grid with soft hits, doubles, rolls and swing, and 15 starter beats
 - **Notes**: 19 synth sounds, a piano roll, one-tap chords, an arpeggiator, and playable keys (touch, computer or MIDI keyboard)
 - **Sampler**: play any recording or audio file as an instrument, or put it on a drum pad
-- **Vocal tools**: harmonies, doubling, noise clean-up, volume levelling, speed, pitch, reverse, and humming to notes
+- **Vocal tools**: harmonies, doubling, noise clean-up, volume levelling, speed, pitch, reverse, humming to notes, and a rough split of a mix into drums, middle and sides
 - **Edit**: move, trim, split, copy, fade, loop, undo, and repeat or cut whole song sections
 - **Auto-pitch** to the song's key, from natural to robotic, always reversible
-- **Mix**: EQ, compressor, drive, chorus, pump, reverb, echo, volume, pan, mute, solo, and drawn volume changes
+- **Mix**: a mixer with faders and meters, 33 effect presets, 4 guitar and bass amps, EQ, compressor, drive, lo-fi, chorus, phaser, tremolo, pump, echo, 3 reverbs, and drawn volume changes
 - **Finish**: six mastering sounds and a loudness check
 - **Help**: lyrics page, tuner, and a tempo and key finder
+- **Versions**: restore points kept while you work, or named by you
+- **Rooms**: six color themes, each with its own drawn studio
 - **Import** audio files, MIDI files, or a zip of stems (such as a BandLab stem download) as one track each
 - **Save** as MP3, WAV, stems, MIDI or a full project backup
 
@@ -45,7 +49,9 @@ In the browser's own storage, on that device. Clearing site data deletes them, s
 | `js/midi.js` | Reading and writing MIDI files |
 | `js/timeline.js`, `js/panel.js` | The arrangement and the editors |
 | `js/files.js`, `js/store.js` | Import, export and saving |
-| `js/tools.js` | The Tools menu and clip tools |
+| `js/looper.js` | The pad wall and the made-up song starter |
+| `js/rooms.js`, `js/knob.js` | Color themes, the drawn studio, and the dials |
+| `js/tools.js` | The Tools menu, side panel and clip tools |
 | `js/main.js` | Buttons, dialogs and shortcuts |
 
 MP3 encoding uses [lamejs](https://www.npmjs.com/package/@breezystack/lamejs) (LGPL-3.0), in `vendor/`, based on [LAME](https://lame.sourceforge.io).

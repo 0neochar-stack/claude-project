@@ -212,3 +212,28 @@ export function loudness(channels, rate) {
 // The note a sound sits on, for turning it into an instrument
 export function rootOf(channels, rate) { const v = [...trackPitch(toMono(channels), rate, { min: 50 }).f0].filter(Boolean).sort((a, b) => a - b); return v.length > 6 ? Math.round(hzToMidi(v[v.length >> 1])) : 60; }
 export { SCALES, midiToHz };
+
+// Pulls a finished mix apart: drums are spikes in time, tunes are lines in time, and whatever is equal
+// in both ears is the middle (usually voice and bass). The parts always add back up to the original.
+export function splitMix(channels, rate) {
+  const L = channels[0], R = channels[1] || L, n = L.length, N = rate > 32000 ? 4096 : 2048, H = N / 4, half = N / 2, T = Math.ceil((n + N) / H), K = 8;
+  const win = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N)), re = new Float32Array(N), im = new Float32Array(N), S = Array.from({ length: T }, () => new Float32Array(half + 1));
+  const load = k => { const s = k * H - N + H; for (let i = 0; i < N; i++) { const j = s + i, ok = j >= 0 && j < n; re[i] = ok ? L[j] * win[i] : 0; im[i] = ok ? R[j] * win[i] : 0; } fft(re, im); return s; };
+  // Both ears travel through one transform: left as the real part, right as the imaginary part
+  const ears = i => { const j = (N - i) & (N - 1); return [(re[i] + re[j]) / 2, (im[i] - im[j]) / 2, (im[i] + im[j]) / 2, (re[j] - re[i]) / 2]; };
+  for (let k = 0; k < T; k++) { load(k); for (let i = 0; i <= half; i++) { const [a, b, c, d] = ears(i); S[k][i] = Math.sqrt(a * a + b * b + c * c + d * d); } }
+  const box = new Float32Array(2 * K + 1), mid = m => { for (let i = 1; i < m; i++) { const v = box[i]; let j = i - 1; while (j >= 0 && box[j] > v) { box[j + 1] = box[j]; j--; } box[j + 1] = v; } return box[m >> 1]; };
+  const parts = ['drums', 'middle', 'sides'], out = Object.fromEntries(parts.map(p => [p, [new Float32Array(n), new Float32Array(n)]])), buf = parts.map(() => [new Float32Array(N), new Float32Array(N)]);
+  for (let k = 0; k < T; k++) {
+    const s = load(k); for (const b of buf) { b[0].fill(0); b[1].fill(0); }
+    for (let i = 0; i <= half; i++) {
+      let m = 0; for (let t = Math.max(0, k - K); t <= Math.min(T - 1, k + K); t++) box[m++] = S[t][i]; const steady = mid(m);
+      m = 0; for (let f = Math.max(0, i - K); f <= Math.min(half, i + K); f++) box[m++] = S[k][f]; const spike = mid(m);
+      const p2 = spike * spike, h2 = steady * steady * 1.3, drum = p2 / (p2 + h2 + 1e-12), [a, b, c, d] = ears(i), same = (2 * (a * c + b * d)) / (a * a + b * b + c * c + d * d + 1e-12), q = Math.min(1, Math.max(0, (same - 0.72) / 0.24)), mids = q * q * (3 - 2 * q);
+      const g = [drum, (1 - drum) * mids, (1 - drum) * (1 - mids)], j = (N - i) & (N - 1);
+      for (let x = 0; x < 3; x++) { buf[x][0][i] = re[i] * g[x]; buf[x][1][i] = im[i] * g[x]; buf[x][0][j] = re[j] * g[x]; buf[x][1][j] = im[j] * g[x]; }
+    }
+    parts.forEach((p, x) => { fft(buf[x][0], buf[x][1], true); for (let i = 0; i < N; i++) { const j = s + i; if (j >= 0 && j < n) { out[p][0][j] += (buf[x][0][i] * win[i]) / 1.5; out[p][1][j] += (buf[x][1][i] * win[i]) / 1.5; } } });
+  }
+  return out;
+}

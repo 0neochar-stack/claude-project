@@ -6,7 +6,8 @@ export const COLORS = ['#ff7a5c', '#ffc93c', '#4fd0b3', '#8fa6ff', '#ff9cc7', '#
 export const clone = o => JSON.parse(JSON.stringify(o));
 export const spb = p => 60 / p.bpm; // seconds per beat
 
-export const FX0 = { lowcut: 0, low: 0, mid: 0, high: 0, comp: 0, drive: 0, chorus: 0, pump: 0, delay: 0, delayTime: 0.5, reverb: 0 };
+export const FX0 = { lowcut: 0, low: 0, mid: 0, high: 0, comp: 0, drive: 0, chorus: 0, pump: 0, delay: 0, delayTime: 0.5, reverb: 0, amp: 0, ampGain: 0.5, crush: 0, phaser: 0, trem: 0, space: 0, out: 0 };
+export const ICONS = ['mic', 'guitar', 'bass', 'drum', 'keys', 'loops', 'file'];
 
 export function newProject(name = 'New song') {
   const now = Date.now();
@@ -151,12 +152,12 @@ export function repair(raw) {
     const fx = {}; for (const k in FX0) fx[k] = num(t.fx?.[k], FX0[k], -24, 400);
     return {
       ...t, id: /^\w+$/.test(t.id) ? t.id : uid(), name: String(t.name || 'Track').slice(0, 60), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[i % COLORS.length],
-      vol: num(t.vol, 0.8, 0, 1), pan: num(t.pan, 0, -1, 1), mute: !!t.mute, solo: !!t.solo, fx,
+      ...(t.icon ? { icon: ICONS.includes(t.icon) ? t.icon : 'mic' } : {}), vol: num(t.vol, 0.8, 0, 1), pan: num(t.pan, 0, -1, 1), mute: !!t.mute, solo: !!t.solo, fx,
       ...(t.type === 'drums' ? { kit: KITS[t.kit] ? t.kit : 'trap' } : {}),
       ...(t.auto ? { auto: (Array.isArray(t.auto) ? t.auto : []).filter(q => q && q.b >= 0 && Number.isFinite(q.b)).map(q => ({ b: q.b, v: num(q.v, 1, 0, 1) })).sort((a, b) => a.b - b.b) } : {}),
       ...(t.sample ? { sample: { id: String(t.sample.id), root: num(t.sample.root, 60, 0, 127), name: String(t.sample.name || 'Sample').slice(0, 40) } } : {}),
       clips: (Array.isArray(t.clips) ? t.clips : []).filter(c => c && Number.isFinite(c.start) && (t.type === 'audio' ? c.audioId && c.dur > 0 : c.plen > 0 && c.len > 0 && (t.type === 'drums' ? c.rows : Array.isArray(c.notes))))
-        .map(c => ({ ...c, id: /^\w+$/.test(c.id) ? c.id : uid(), start: Math.max(0, c.start) })),
+        .map(c => ({ ...c, id: /^\w+$/.test(c.id) ? c.id : uid(), start: Math.max(0, c.start), ...(c.takes ? { takes: (Array.isArray(c.takes) ? c.takes : []).filter(k => k?.id && k.dur > 0).map(k => ({ id: String(k.id), dur: +k.dur })) } : {}) })),
     };
   });
   return p;
@@ -178,4 +179,11 @@ export function demoSong() {
   const ch = [[57, 60, 64, 67], [57, 60, 65, 69], [55, 60, 64, 71], [55, 59, 62, 69]];
   keys.clips = [noteClip(0, 48, 16, ch.flatMap((c, i) => [...c.map((m, k) => ({ m, t: i * 4 + k * 0.03, d: 2.3, v: 0.6 })), ...c.slice(1).map(m => ({ m, t: i * 4 + 2.5, d: 1.1, v: 0.42 }))]))];
   return p;
+}
+
+// Swap in another take. A clip that was trimmed or split keeps its place and its trim.
+export function switchTake(c, i) {
+  const k = c.takes?.[i], was = c.takes?.find(x => x.id === (c.dry || c.audioId)); if (!k) return false;
+  const whole = !was || (c.offset < 0.001 && Math.abs(c.dur - was.dur) < 0.01), offset = whole ? 0 : c.offset, dur = whole ? k.dur : Math.min(c.dur, k.dur - offset); if (dur < 0.05) return false;
+  Object.assign(c, { audioId: k.id, offset, dur, fadeIn: Math.min(c.fadeIn, dur / 2), fadeOut: Math.min(c.fadeOut, dur / 2) }); delete c.dry; delete c.tune; return true;
 }

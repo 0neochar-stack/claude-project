@@ -1,5 +1,8 @@
 // The editor under the timeline. It changes with the selected track and clip.
 import { S, $, esc, icon, track, clip, commit, emit, lenText, toast } from './state.js';
+import { knob } from './knob.js';
+import { badge, panText } from './timeline.js';
+import { AMPS, LOOKS, SPACES } from './engine.js';
 import { pref } from './store.js';
 import { BEATS, KITS, PADS } from './drums.js';
 import { INSTRUMENTS } from './instruments.js';
@@ -10,13 +13,13 @@ import * as audio from './audio.js';
 let E, H = {};
 const pct = v => Math.round(v * 100) + '%', dbs = v => (v > 0 ? '+' : '') + (Math.round(v * 10) / 10) + ' dB';
 export const faderDb = v => (v <= 0.001 ? 'Off' : dbs(60 * Math.log10(v / 0.8)));
-const panText = v => (Math.abs(v) < 0.02 ? 'Centre' : `${Math.round(Math.abs(v) * 100)} ${v < 0 ? 'left' : 'right'}`);
 
 // A labelled slider. `set` runs while dragging, `done` once on release.
 function fader(id, label, val, min, max, stepBy, fmt, set, done) {
   H[id] = { set, done, fmt };
   return `<label class="fader" for="${id}"><span>${label}</span><output id="${id}-o">${fmt(val)}</output><input type="range" id="${id}" min="${min}" max="${max}" step="${stepBy}" value="${val}"></label>`;
 }
+function dial(id, label, val, min, max, stepBy, fmt, set, done, opt) { H[id] = { set, done, fmt }; return knob(id, label, val, min, max, stepBy, fmt, opt); }
 function select(id, label, val, opts, set) {
   H[id] = { set, pick: true };
   return `<label class="pick" for="${id}"><span>${label}</span><select id="${id}">${opts.map(([v, n]) => `<option value="${esc(v)}"${String(v) === String(val) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
@@ -26,27 +29,47 @@ const bars = c => [1, 2, 4, 8].filter(n => c.notes || n < 8).map(n => [n, n === 
 const clipActs = () => `<div class="acts">${act('split', 'Split', 'cut')}${act('dup', 'Duplicate', 'copy')}${act('del', 'Delete', 'bin')}</div>`;
 
 export const VOICES = {
-  Flat: {}, 'Clean vocal': { lowcut: 90, low: -1, mid: 1, high: 3, comp: 0.45, reverb: 0.12 }, 'Up front': { lowcut: 110, low: -1, mid: 2.5, high: 5, comp: 0.75, delay: 0.1, reverb: 0.14 },
-  'Big hall': { lowcut: 90, high: 2, comp: 0.35, reverb: 0.62 }, Slapback: { lowcut: 90, high: 2, comp: 0.4, delay: 0.42, delayTime: 0.25, reverb: 0.08 },
-  Telephone: { lowcut: 400, low: -20, mid: 9, high: -20, comp: 0.6, drive: 0.35 }, 'Worn tape': { low: 2, high: -9, comp: 0.5, drive: 0.28, reverb: 0.1 }, 'Loud and dirty': { lowcut: 40, mid: 2, high: 2, comp: 0.6, drive: 0.6 },
+  Flat: {}, 'Clean vocal': { lowcut: 90, low: -1, mid: 1, high: 3, comp: 0.45, reverb: 0.12, out: -3 }, 'Up front': { lowcut: 110, low: -1, mid: 2.5, high: 5, comp: 0.75, delay: 0.1, reverb: 0.14, out: -6 },
+  'Big hall': { lowcut: 90, high: 2, comp: 0.35, reverb: 0.62, out: -2 }, Slapback: { lowcut: 90, high: 2, comp: 0.4, delay: 0.42, delayTime: 0.25, reverb: 0.08, out: -2.5 },
+  Telephone: { lowcut: 400, low: -20, mid: 9, high: -20, comp: 0.6, drive: 0.35, out: -14 }, 'Worn tape': { low: 2, high: -9, comp: 0.5, drive: 0.28, reverb: 0.1, out: -13 }, 'Loud and dirty': { lowcut: 40, mid: 2, high: 2, comp: 0.6, drive: 0.6, out: -15 },
+  'Airy pop': { lowcut: 120, low: -2, high: 7, comp: 0.6, chorus: 0.18, delay: 0.14, reverb: 0.24, out: -5.5 }, 'Tight rap': { lowcut: 100, low: -2, mid: 2, high: 4, comp: 0.85, drive: 0.12, reverb: 0.05, space: 1, out: -13.5 }, 'Late night R&B': { lowcut: 80, low: 1.5, mid: -1, high: 2, comp: 0.55, chorus: 0.12, delay: 0.2, delayTime: 0.75, reverb: 0.34, out: -5 }, 'Backing voices': { lowcut: 180, low: -4, mid: -2, high: 4, comp: 0.7, chorus: 0.4, reverb: 0.4, out: -7 },
+  'Clean guitar': { amp: 1, ampGain: 0.4, comp: 0.3, reverb: 0.16, space: 1 }, 'Crunch rhythm': { amp: 2, ampGain: 0.45, lowcut: 80, reverb: 0.08, space: 1 }, 'Lead solo': { amp: 3, ampGain: 0.6, lowcut: 90, mid: 2, delay: 0.32, delayTime: 0.75, reverb: 0.2 }, 'Surf': { amp: 1, ampGain: 0.6, high: 3, trem: 0.55, reverb: 0.55 }, 'Dream wash': { amp: 2, ampGain: 0.25, chorus: 0.6, phaser: 0.3, delay: 0.35, reverb: 0.7, space: 2 }, 'Acoustic sparkle': { lowcut: 90, low: -2, mid: -2, high: 5, comp: 0.4, reverb: 0.14, space: 1, out: -1.5 },
+  'Bass amp': { amp: 4, ampGain: 0.4, comp: 0.55, out: -3 }, 'Tight bass': { lowcut: 35, low: 2, mid: -2, comp: 0.75, out: -3.5 }, 'Fuzz bass': { amp: 3, ampGain: 0.35, low: 5, comp: 0.5, out: 0.5 },
+  'Wide pad': { high: 2, chorus: 0.7, reverb: 0.4 }, 'Slow swirl': { phaser: 0.75, chorus: 0.3, reverb: 0.3 }, 'Tremolo keys': { trem: 0.7, low: 1, reverb: 0.2, out: 1.5 }, 'Dusty keys': { crush: 0.35, low: 2, high: -5, chorus: 0.2, reverb: 0.12, space: 1 }, 'Ducked pad': { pump: 0.75, reverb: 0.35, high: 2, out: 1 },
+  'Punchy kit': { low: 3, mid: -2, high: 3, comp: 0.6, drive: 0.12, out: -6 }, 'Room kit': { low: 1, high: 2, comp: 0.35, reverb: 0.22, space: 1, out: -2 }, 'Lo-fi kit': { crush: 0.45, low: 2, high: -4, comp: 0.5, out: -2.5 }, 'Smashed kit': { comp: 0.95, drive: 0.45, high: 3, reverb: 0.1, space: 1, out: -8 },
+  Underwater: { low: 4, mid: -8, high: -20, chorus: 0.7, phaser: 0.5, reverb: 0.5 }, 'Broken radio': { lowcut: 350, low: -14, mid: 8, high: -12, crush: 0.7, drive: 0.4, trem: 0.2, out: -10.5 }, 'Deep space': { phaser: 0.5, delay: 0.55, delayTime: 1.5, reverb: 0.85, space: 2 }, 'Robot arcade': { crush: 0.85, chorus: 0.3, mid: 3 },
 };
+export const GROUPS = { Vocals: ['Clean vocal', 'Up front', 'Tight rap', 'Airy pop', 'Late night R&B', 'Backing voices', 'Big hall', 'Slapback'], Guitar: ['Clean guitar', 'Crunch rhythm', 'Lead solo', 'Surf', 'Dream wash', 'Acoustic sparkle'], Bass: ['Bass amp', 'Tight bass', 'Fuzz bass'], Keys: ['Wide pad', 'Slow swirl', 'Tremolo keys', 'Dusty keys', 'Ducked pad'], Drums: ['Punchy kit', 'Room kit', 'Lo-fi kit', 'Smashed kit'], Strange: ['Telephone', 'Worn tape', 'Loud and dirty', 'Broken radio', 'Underwater', 'Deep space', 'Robot arcade'] };
+const homeGroup = t => (t.icon === 'guitar' ? 'Guitar' : t.icon === 'bass' || ['sub', 'bass808', 'reese'].includes(t.inst) ? 'Bass' : { audio: 'Vocals', drums: 'Drums', synth: 'Keys' }[t.type]);
 
+const isOn = (t, n) => Object.keys(FX0).every(k => t.fx[k] === (VOICES[n][k] ?? FX0[k]));
+const lookOf = t => Object.keys(VOICES).find(n => isOn(t, n)) || 'Custom';
 function fxTab(t) {
-  const f = t.fx, live = k => v => { f[k] = v; E.sync(); };
-  return `<div class="chips" role="group" aria-label="Sound presets">${Object.keys(VOICES).map(n => `<button id="fx-${n.replace(/ /g, '')}" data-act="voice" data-v="${n}" aria-pressed="${Object.keys(FX0).every(k => f[k] === (VOICES[n][k] ?? FX0[k]))}">${n}</button>`).join('')}</div>
-  <div class="faders">${fader('fx-vol', 'Volume', t.vol, 0, 1, 0.01, faderDb, v => { t.vol = v; E.sync(); })}${fader('fx-low', 'Bass', f.low, -20, 12, 0.5, dbs, live('low'))}${fader('fx-mid', 'Middle', f.mid, -20, 12, 0.5, dbs, live('mid'))}${fader('fx-high', 'Treble', f.high, -20, 12, 0.5, dbs, live('high'))}
-  ${fader('fx-lowcut', 'Rumble cut', f.lowcut, 0, 400, 10, v => (v ? v + ' Hz' : 'Off'), live('lowcut'))}${fader('fx-comp', 'Compressor', f.comp, 0, 1, 0.01, pct, live('comp'))}${fader('fx-drive', 'Drive', f.drive, 0, 1, 0.01, pct, live('drive'))}
-  ${fader('fx-chorus', 'Chorus', f.chorus, 0, 1, 0.01, pct, live('chorus'))}${fader('fx-pump', 'Pump on the beat', f.pump, 0, 1, 0.01, pct, live('pump'), () => E.refresh())}
-  ${fader('fx-reverb', 'Reverb', f.reverb, 0, 1, 0.01, pct, live('reverb'))}${fader('fx-delay', 'Echo', f.delay, 0, 1, 0.01, pct, live('delay'))}${fader('fx-pan', 'Left / right', t.pan, -1, 1, 0.02, panText, v => { t.pan = v; E.sync(); })}
-  ${select('fx-dt', 'Echo time', f.delayTime, [[0.25, '1/16 note'], [0.5, '1/8 note'], [0.75, 'Dotted 1/8'], [1, '1/4 note'], [1.5, 'Dotted 1/4']], v => { f.delayTime = +v; E.sync(); })}</div>
+  const f = t.fx, live = k => v => { f[k] = v; E.sync(); }, g = GROUPS[S.vg] ? S.vg : homeGroup(t), d = (k, label, min, max, st, fmt, done) => dial('fx-' + k, label, f[k], min, max, st, fmt, live(k), done);
+  const box = (name, on, html) => `<section class="unit${on ? ' lit' : ''}"><h3>${name}</h3><div>${html}</div></section>`;
+  return `<div class="presets">${select('fx-group', 'Presets for', g, Object.keys(GROUPS).map(x => [x, x]), v => { S.vg = v; draw(); })}<div class="chips" role="group" aria-label="${g} presets">${['Flat', ...GROUPS[g]].map(n => `<button id="fx-${n.replace(/\W/g, '')}" data-act="voice" data-v="${esc(n)}" aria-pressed="${isOn(t, n)}">${esc(n)}</button>`).join('')}</div></div>
+  <div class="units">${box('Level', true, dial('fx-vol', 'Volume', t.vol, 0, 1, 0.01, faderDb, v => { t.vol = v; E.sync(); }, null, { zero: 0 }) + dial('fx-pan', 'Pan', t.pan, -1, 1, 0.02, panText, v => { t.pan = v; E.sync(); }))}
+  ${box('Tone', f.low || f.mid || f.high || f.lowcut, d('lowcut', 'Rumble cut', 0, 400, 10, v => (v ? v + ' Hz' : 'Off')) + d('low', 'Bass', -20, 12, 0.5, dbs) + d('mid', 'Middle', -20, 12, 0.5, dbs) + d('high', 'Treble', -20, 12, 0.5, dbs))}
+  ${box('Amp', f.amp, select('fx-amp', 'Model', f.amp, AMPS.map((a, i) => [i, a[0]]), v => { f.amp = +v; E.sync(); }) + d('ampGain', 'Gain', 0, 1, 0.01, pct))}
+  ${box('Squeeze and dirt', f.comp || f.drive || f.crush || f.out, d('comp', 'Compressor', 0, 1, 0.01, pct) + d('drive', 'Drive', 0, 1, 0.01, pct) + d('crush', 'Lo-fi', 0, 1, 0.01, pct) + d('out', 'Output', -18, 12, 0.5, dbs))}
+  ${box('Movement', f.chorus || f.phaser || f.trem || f.pump, d('chorus', 'Chorus', 0, 1, 0.01, pct) + d('phaser', 'Phaser', 0, 1, 0.01, pct) + d('trem', 'Tremolo', 0, 1, 0.01, pct) + d('pump', 'Pump', 0, 1, 0.01, pct, () => E.refresh()))}
+  ${box('Echo', f.delay, d('delay', 'Amount', 0, 1, 0.01, pct) + select('fx-dt', 'Time', f.delayTime, [[0.25, '1/16'], [0.5, '1/8'], [0.75, 'Dotted 1/8'], [1, '1/4'], [1.5, 'Dotted 1/4']], v => { f.delayTime = +v; E.sync(); }))}
+  ${box('Reverb', f.reverb, d('reverb', 'Amount', 0, 1, 0.01, pct) + select('fx-space', 'Space', f.space, SPACES.map((s, i) => [i, s[0]]), v => { f.space = +v; E.sync(); }))}</div>
   <div class="acts up"><button class="btn" id="a-auto" data-act="auto" aria-pressed="${S.auto}">${icon('auto')}${S.auto ? 'Done drawing volume' : 'Draw volume changes'}</button>${t.auto ? act('autoClear', 'Clear the line') : ''}</div>`;
 }
 
+const upright = (id, name, val, set, m) => { H[id] = { set, fmt: faderDb }; return `<div class="slot"><span class="up"><input type="range" id="${id}" min="0" max="1" step="0.01" value="${val}" aria-label="${name} volume"></span><div class="meter" data-m="${m}"><i></i></div></div><output id="${id}-o">${faderDb(val)}</output>`; };
+function mixer() {
+  const p = S.p;
+  return `<div class="desk">${p.tracks.map(t => `<div class="strip${t.id === S.tid ? ' on' : ''}${t.mute ? ' muted' : ''}" data-t="${t.id}" style="--c:${t.color}"><button class="pickup" id="mx-n-${t.id}" data-act="stripPick" data-v="${t.id}"><span class="tile">${badge(t)}</span><b>${esc(t.name)}</b></button><button class="fxname" id="mx-f-${t.id}" data-act="stripFx" data-v="${t.id}" aria-label="${esc(t.name)} effects">${esc(lookOf(t))}</button>${dial('mx-p-' + t.id, 'Pan', t.pan, -1, 1, 0.02, panText, v => { t.pan = v; E.sync(); }, null, { cls: 'sm', attrs: `aria-label="${esc(t.name)} pan"` })}${upright('mx-v-' + t.id, esc(t.name), t.vol, v => { t.vol = v; E.sync(); }, t.id)}<div class="mix"><button id="mx-m-${t.id}" data-act="mute" data-v="${t.id}" aria-pressed="${t.mute}" aria-label="Mute ${esc(t.name)}">M</button><button id="mx-s-${t.id}" data-act="solo" data-v="${t.id}" aria-pressed="${t.solo}" aria-label="Solo ${esc(t.name)}">S</button></div></div>`).join('')}
+    <div class="strip whole"><button class="pickup" id="mx-master" data-act="master"><span class="tile">${icon('star')}</span><b>Whole song</b></button><button class="fxname" id="mx-look" data-act="master">${LOOKS[p.master.look]?.[0] || 'Off'}</button><div class="slot"><div class="meter" data-m="master"><i></i></div></div><p class="tip">Finish the mix to add punch and loudness.</p></div></div>`;
+}
+
 function audioTab(t, c) {
-  if (!c) return `<div class="empty"><p>${t.clips.length ? 'Tap a recording to trim, split or tune it.' : 'Press the red button to record. You get a one-bar count-in first.'}</p><p class="tip">Wear headphones, so the mic doesn't pick up the other tracks.</p>${act('pickAudio', 'Add an audio file', 'file')}</div>`;
+  if (!c) return `<div class="empty"><p>${t.clips.length ? 'Tap a recording to trim, split or tune it.' : 'Press the red button to record. You get a one-bar count-in first. Turn the loop on to keep going round and collect several takes.'}</p><p class="tip">Wear headphones, so the mic doesn't pick up the other tracks.</p>${act('pickAudio', 'Add an audio file', 'file')}${t.clips.length ? '' : `<h3 class="gap">Pick a sound to start with</h3><div class="chips" role="group" aria-label="Starting sound">${['Flat', ...GROUPS[homeGroup(t)]].map(n => `<button id="em-${n.replace(/\W/g, '')}" data-act="voice" data-v="${esc(n)}" aria-pressed="${isOn(t, n)}">${esc(n)}</button>`).join('')}</div>`}</div>`;
   const p = S.p, busy = S.tuning === c.id, st = c.tune || S.tuneDraft || { amount: 1, speed: 25 };
   S.tuneDraft = { amount: st.amount, speed: st.speed };
-  return `<div class="cols"><section><h3>${esc(c.name || 'Recording')} <small>${lenText(c)}</small></h3>${clipActs()}
+  return `<div class="cols"><section><h3>${esc(c.name || 'Recording')} <small>${lenText(c)}</small></h3>${c.takes?.length > 1 ? `<div class="chips takes" role="group" aria-label="Takes">${c.takes.map((k, i) => `<button id="tk-${i}" data-act="useTake" data-v="${i}" aria-pressed="${k.id === (c.dry || c.audioId)}">Take ${i + 1}</button>`).join('')}</div>` : ''}${clipActs()}
     <div class="faders two">${fader('cl-gain', 'Clip volume', 20 * Math.log10(c.gain), -24, 12, 0.5, dbs, v => { c.gain = 10 ** (v / 20); }, () => E.refresh())}
     ${fader('cl-in', 'Fade in', c.fadeIn, 0.005, Math.min(8, c.dur / 2), 0.005, v => v.toFixed(2) + ' s', v => { c.fadeIn = v; }, () => E.refresh())}${fader('cl-out', 'Fade out', c.fadeOut, 0.005, Math.min(8, c.dur / 2), 0.005, v => v.toFixed(2) + ' s', v => { c.fadeOut = v; }, () => E.refresh())}</div></section>
   <section><h3>Auto-pitch <small>for one voice at a time</small></h3>
@@ -60,6 +83,7 @@ function toolsTab(t, c) {
   if (!c) return '<div class="empty"><p>Tap a recording first. Then you can add harmonies, clean up noise, change its speed or pitch, or turn it into an instrument.</p></div>';
   const off = S.busy ? 'disabled' : '', b = (name, label, v = '') => `<button class="btn" id="x-${name}${v}" data-act="${name}" ${v ? `data-v="${v}"` : ''} ${off}>${label}</button>`;
   return `<div class="cols three"><section><h3>Add voices <small>in ${NOTES[S.p.root]} ${esc(S.p.scale)}</small></h3><div class="acts">${HARM.map(([k, n]) => b('harm', n, k)).join('')}${b('double', 'Double it')}</div>
+    <h3 class="gap">Split a finished song</h3><div class="acts">${b('splitSong', 'Drums, middle and sides')}</div>
     <h3 class="gap">Fix it</h3><div class="acts">${b('denoise', 'Clean up noise')}${b('level', 'Even out volume')}${b('reverse', 'Reverse')}</div></section>
   <section><h3>Speed and pitch</h3>${fader('ct-speed', 'Speed', S.speed, 50, 200, 1, v => v + '%', v => { S.speed = v; })}<div class="acts">${b('speedClip', 'Change speed')}${b('fitClip', 'Match song tempo')}</div>
     <div class="up">${fader('ct-semi', 'Pitch', S.semis, -12, 12, 1, v => (v > 0 ? '+' : '') + v + (Math.abs(v) === 1 ? ' semitone' : ' semitones'), v => { S.semis = v; })}</div><div class="acts">${b('shiftClip', 'Change pitch')}</div></section>
@@ -116,23 +140,23 @@ function keysTab(t) {
   return `<div class="bar">${instPick(t)}${chordPick('Each key plays')}<div class="acts">${act('shiftoct', 'Lower', '', 'data-v="-1"')}${act('shiftoct', 'Higher', '', 'data-v="1"')}</div></div><div class="piano" id="piano">${w}</div><p class="tip">Dotted keys are in ${NOTES[S.p.root]} ${S.p.scale}. On a computer, play with A to L.</p>`;
 }
 
-const TABS = { audio: [['clip', 'Recording'], ['tools', 'Tools'], ['fx', 'Sound'], ['mic', 'Mic']], drums: [['clip', 'Beat'], ['play', 'Pads'], ['fx', 'Sound']], synth: [['clip', 'Notes'], ['play', 'Keys'], ['fx', 'Sound']] };
+const TABS = { audio: [['clip', 'Recording'], ['tools', 'Tools'], ['fx', 'Effects'], ['mic', 'Mic']], drums: [['clip', 'Beat'], ['play', 'Pads'], ['fx', 'Effects']], synth: [['clip', 'Notes'], ['play', 'Keys'], ['fx', 'Effects']] };
 
 let lastClip = null;
 export function draw() {
   const el = $('#panel'), t = track(), c = clip(); H = {};
-  if (S.lyrics) {
+  if (S.lyrics) { el.dataset.view = 'lyrics';
     document.body.classList.remove('closed'); const y = $('#lyr')?.scrollTop; el.style.setProperty('--c', '#ffc93c');
     el.innerHTML = `<div class="ptop"><b class="pname still">Lyrics</b><span class="fill"></span><button class="ico" id="ly-x" data-act="lyrics" aria-label="Close lyrics">${icon('x')}</button></div><textarea id="lyr" aria-label="Lyrics" placeholder="Write your words here. They stay with this song." spellcheck="true" maxlength="20000"></textarea>`;
     $('#lyr').value = S.p.lyrics; if (y) $('#lyr').scrollTop = y; return;
   }
   document.body.classList.toggle('closed', !S.panel || !t);
-  if (!t) { el.innerHTML = ''; return; }
+  if (!t) { el.innerHTML = '<div class="ptop"><p class="pname still">Add a track to get started</p></div>'; return; }
   const tabs = TABS[t.type]; if (!tabs.some(([k]) => k === S.tab)) S.tab = 'clip';
-  const keep = ['#pbody', '#steps', '#roll'].map(q => { const n = $(q); return n && [q, n.scrollLeft, n.scrollTop]; }), focus = document.activeElement?.id;
+  const keep = ['#pbody', '#steps', '#roll', '.desk', '.ptop .tabs'].map(q => { const n = $(q); return n && [q, n.scrollLeft, n.scrollTop]; }), focus = document.activeElement?.id;
   const body = { clip: { audio: audioTab, drums: beatTab, synth: notesTab }[t.type], fx: fxTab, mic: micTab, tools: toolsTab, play: t.type === 'drums' ? padsTab : keysTab }[S.tab];
-  el.style.setProperty('--c', t.color);
-  el.innerHTML = `<div class="ptop"><button class="pname" id="p-name" data-act="track">${esc(t.name)}</button><div class="tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" id="tab-${k}" data-act="tab" data-v="${k}" aria-selected="${S.tab === k}">${n}</button>`).join('')}</div><button class="ico" id="p-fold" data-act="fold" aria-label="${S.panel ? 'Hide' : 'Show'} editor" aria-expanded="${S.panel}">${icon('down')}</button></div>${S.panel ? `<div class="pbody" id="pbody">${body(t, c)}</div>` : ''}`;
+  el.style.setProperty('--c', t.color); el.dataset.view = S.mixer ? 'mixer' : S.tab;
+  el.innerHTML = `<div class="ptop"><button class="pmix" id="p-mix" data-act="mixer" aria-pressed="${S.mixer && S.panel}">${icon('mixer')}<span>Mixer</span></button><button class="pname" id="p-name" data-act="track" aria-label="${esc(t.name)}, track settings"><span class="tile">${badge(t)}</span><span>${esc(t.name)}</span></button><div class="tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" id="tab-${k}" data-act="tab" data-v="${k}" aria-selected="${S.tab === k && !S.mixer}">${n}</button>`).join('')}</div><button class="ico" id="p-fold" data-act="fold" aria-label="${S.panel ? 'Hide' : 'Show'} editor" aria-expanded="${S.panel}">${icon('down')}</button></div>${S.panel ? `<div class="pbody" id="pbody">${S.mixer ? mixer() : body(t, c)}</div>` : ''}`;
   for (const k of keep) { const n = k && $(k[0]); if (n) { n.scrollLeft = k[1]; n.scrollTop = k[2]; } }
   if (c?.notes && c.id !== lastClip && $('#roll')) { const ms = c.notes.map(n => n.m), mid = ms.length ? (Math.min(...ms) + Math.max(...ms)) / 2 : 60; $('#roll').scrollTop = (HI - mid) * RH - $('#roll').clientHeight / 2; }
   lastClip = $('#roll') ? c?.id : null;
